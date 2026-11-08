@@ -1,13 +1,13 @@
 # Legendário — instruções para o Claude
 
-Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-08 (versão 17 publicada).
+Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-08 (versão 18 publicada).
 
 ## 1. O que é
 
 - Aplicação web **pessoal** do Rogério (sem fins comerciais): leitor de vídeo com legendas ao estilo VLC/PotPlayer, ferramentas do Subtitle Edit e tradução automática para **português de Portugal (PT-PT, AO90)**.
-- Uma só página HTML (`site/legendario.html`, cerca de 2170 linhas) com ficheiros de apoio (`site/asr/`, `site/dic/`, `site/ff/`), publicada como artifact do Claude:
+- Uma só página HTML (`site/legendario.html`, cerca de 2210 linhas) com ficheiros de apoio (`site/asr/`, `site/dic/`, `site/ff/`), publicada como artifact do Claude:
   - **Página:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6
-  - **Versão atual:** 17 (id 1794090174-c443, etiqueta «OpenSubtitles integrado (pesquisa e download)»).
+  - **Versão atual:** 18 (etiqueta «Preparar envio p/ OpenSubtitles»).
 - O vídeo é processado no navegador e não sai do computador. Saem da página apenas: o texto das legendas (para o DeepL ou o Claude) e a impressão digital e o nome do ficheiro de vídeo (para o OpenSubtitles).
 
 ## 2. Regras obrigatórias
@@ -70,7 +70,8 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
   - `cues`: lista de `{s, e, t, orig?}`, em segundos (`orig` guarda o original quando há tradução).
   - Ficheiro e versões: `fileName`, `subKey`, `undo` (instantâneos com `snap()`/`doUndo()`), `cuesGen` (aumenta a cada legenda carregada).
   - `subOrigin`: origem da legenda (`file`, `embedded`, `embedded-user`, `os`, `asr`).
-  - `VS`: vídeo analisado.
+  - Para «Preparar envio»: `trBy` (motores que traduziram a legenda atual: `DeepL`, `Claude`; registados em `trBatch`), `subSrcName` (nome do ficheiro de origem), `subT0` e `subSig0` (tempos e texto ao abrir, para saber se foi sincronizada ou alterada). São repostos em `loadCues` (exceto `trBy` na origem `asr`) e em `clearSubs`.
+  - `VS`: vídeo analisado; `VS.video` = `{fps, w, h}` e `VS.dur` (segundos), lidos por `ffProbe`.
   - `RT`: tradução em tempo real.
   - `TM`: memória de tradução.
   - `SP`: corretor.
@@ -120,7 +121,9 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 | Do filme à legenda em PT-PT | `autoPT`: ver secção 6 |
 | Correções propostas | `renderSugg`: lista comum do corretor, do DeepL e do Claude |
 | Corretor PT-PT | `spStart`, `spNext`, `fixCommon`, `ptFinalFix`: Hunspell AO90, revisão palavra a palavra como no Subtitle Edit |
-| Guardar, Arranque | `renderPreview`; arranque com `loadSample()`, `renderAll()`, `osCheck()` |
+| Guardar | `renderPreview`; guardar entrega sempre um .zip (a janela do artifact não guarda .srt diretamente) |
+| Preparar envio para o OpenSubtitles | `osPrep`, `upCollect`, `upRows`, `upRender`, `upText`, `upSave`, `upCopy`: ver secção 7 |
+| Arranque | `loadSample()`, `renderAll()`, `osCheck()` |
 
 ## 6. Fluxo «Legendar em PT-PT» (`autoPT`)
 
@@ -177,6 +180,17 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
   - os restantes códigos do MCP.
   - Quando o problema é do servidor, o botão «Abrir no site» passa a principal.
 - `osCheck` (no arranque) deteta se o conector está ligado e autorizado.
+- `osItem` normaliza as duas formas de resposta (conector e API) e guarda também `imdb`, `pimdb` (série) e `upl` (quem enviou).
+
+**Envio de legendas (v18, separador Guardar, botão «Preparar envio p/ OpenSubtitles»)**
+- O conector não envia legendas. O envio é feito pelo Rogério, com a conta dele: aplicação OpenSubtitles Uploader (recomendada; regista a impressão digital do vídeo) ou opensubtitles.org. As legendas entram primeiro no .org e passam para o .com de 3 em 3 horas.
+- `osPrep` mostra uma ficha com:
+  - título, IMDb do episódio e da série (da lista do OpenSubtitles; se ainda não houver pesquisa para o vídeo, faz uma, que não gasta downloads);
+  - língua (pelo texto ou, se não der, pela etiqueta da faixa incorporada), versão (nome do vídeo), nome do ficheiro `<vídeo>.<pt|pt-BR|en>.srt`;
+  - FPS, impressão digital, tamanho, número de linhas, legenda para surdos (heurística `hiGuess`);
+  - tradução (motores em `trBy`; DeepL → «machine translated», Claude → «AI translated») e origem (`subOrigin`, `OSUB.usedItem`, `subSrcName`);
+  - comentário sugerido, editável, e avisos: falta o vídeo, problemas do separador Verificar, linhas por traduzir, língua não identificada, legenda do OpenSubtitles sem alterações ou só com alterações de texto.
+- «Guardar legenda e ficha (.zip)» entrega `<vídeo>.envio-opensubtitles.zip` com a legenda (.srt, UTF-8 com BOM) e a ficha (.txt). «Copiar dados» copia a ficha.
 
 **Problemas conhecidos do servidor oficial**
 - Ano nulo: pesquisas de episódios recentes falham com `Error: Invalid parameters: …year: Expected number, received null`, por exemplo Chicago Fire T14. O erro foi comunicado em https://github.com/opensubtitles/mcp.opensubtitles.com/issues/4 (2026-11-08); o texto está em `docs/`. Quando for corrigido, a página funciona sem alterações.
@@ -200,6 +214,7 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - **`window.claude` simulado:**
   - `tests/t16.py` tem o `MOCK` base (DeepL e Claude), reutilizado por t17–t21 e shot;
   - `tests/t24.py` simula o OpenSubtitles com respostas na forma real do servidor;
+  - `tests/t25.py` reutiliza o `t24.py` e acrescenta a capacidade `downloads` (guarda o .zip em `window.__saved`), a área de transferência e um DeepL que devolve frases em PT-PT;
   - `tests/t6.py` tem o `MOCK` antigo usado pelo t15.
 - **Dados de ensaio:**
   - Os pequenos estão em `tests/media/test/`.
@@ -213,6 +228,7 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - v15: corretor PT-PT (Hunspell AO90) e correções finais no fluxo automático.
 - v16: descodificação de som em tempo real (AC3, E-AC3, DTS, TrueHD, MP2, WMA).
 - v17: OpenSubtitles pelo conector (pesquisa, lista, «Usar», modo automático, «Anular»).
+- v18: «Preparar envio p/ OpenSubtitles» (ficha com os dados do formulário e .zip com a legenda e a ficha).
 
 ## 11. Pendentes
 

@@ -94,6 +94,14 @@ details.look summary{cursor:pointer;color:var(--muted);font-size:13px}
 .osr .btn{margin-left:auto}
 .osmeta{flex-basis:100%;font-size:11.5px}
 .oserr{color:var(--warn)}
+.upl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:10px 0;font-size:13.5px}
+.upl dt{color:var(--muted)}
+.upl dd{margin:0;overflow-wrap:anywhere}
+.uplw{margin:8px 0 0;padding:0 0 0 18px;font-size:13px;color:var(--warn)}
+.uplw li{margin:3px 0}
+.uplc{display:block;margin-top:2px}
+#osPrepCom{display:block;width:100%;box-sizing:border-box;min-height:64px;margin-top:4px;resize:vertical;font-size:13.5px;line-height:1.35}
+@media (max-width:520px){.upl{grid-template-columns:1fr;gap:1px 0}.upl dd{margin-bottom:7px}}
 
 /* Filme → PT-PT num só passo */
 .ptbox{margin:10px 12px 0;padding:12px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--accent) 60%,var(--line));background:var(--accent-soft);display:grid;gap:8px;font-size:13px}
@@ -444,6 +452,12 @@ kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border
         </div>
         <p id="saveInfo">O ficheiro é entregue dentro de um .zip (esta janela não permite guardar .srt diretamente). Para o VLC carregar a legenda sozinho, dê-lhe o mesmo nome do vídeo e coloque-a na mesma pasta.</p>
       </div>
+      <div class="tool">
+        <h3>Enviar para o OpenSubtitles</h3>
+        <p class="hint">Prepara a legenda e os dados do formulário de envio. O envio é feito por si, com a sua conta do OpenSubtitles, na aplicação OpenSubtitles Uploader ou no site.</p>
+        <div class="bar"><button class="btn" id="bOsPrep">Preparar envio p/ OpenSubtitles</button></div>
+        <div id="osPrep" hidden></div>
+      </div>
       <pre class="preview mono" id="preview"></pre>
     </div>
   </section>
@@ -632,11 +646,12 @@ $("#find").addEventListener("input",()=>{const f=$("#find").value.toLowerCase();
 $("#spell").onchange=$("#spellLang").onchange=()=>{$$("#list textarea").forEach(t=>{t.spellcheck=$("#spell").checked;t.lang=$("#spellLang").value;});};
 
 /* ---------- Abrir ficheiros ---------- */
+let trBy=new Set(),subSrcName="",subT0=[],subSig0=""; /* para «Preparar envio»: motores de tradução usados, ficheiro de origem, tempos e texto ao abrir a legenda */
 let subKey="",subOrigin=""; /* origem da legenda atual: file, embedded (tirada automaticamente do filme), embedded-user, os (OpenSubtitles), asr */
 function baseKey(n){return String(n||"").replace(/\.[^.]+$/,"").replace(/\.(pt|pt-pt|pt-br|por|pob|ptbr|en|eng|es|spa|fr|fre|forced|sdh)$/i,"").replace(/\.(pt|pt-pt|pt-br|por|pob|en|eng)$/i,"").toLowerCase();}
 function loadCues(res,name,msg,origin){if(!res.length){toast("Não foi possível ler legendas neste ficheiro.");return false;}
   origin=origin||"file";try{VS.asr=false;if(!/^embedded/.test(origin))VS.activeSub=null;}catch(e){}
-  subOrigin=origin;cuesGen++;snap();cues=res.map(c=>({s:c.s,e:c.e>c.s?c.e:c.s+2,t:c.t}));fileName=name;subKey=baseKey(name);isSample=false;totalOffset=0;$("#oVal").textContent="0 ms";
+  subOrigin=origin;cuesGen++;snap();cues=res.map(c=>({s:c.s,e:c.e>c.s?c.e:c.s+2,t:c.t}));fileName=name;subKey=baseKey(name);if(origin!=="asr")trBy.clear();subSrcName=name;subT0=cues.map(c=>c.s);subSig0=cuesSig();isSample=false;totalOffset=0;$("#oVal").textContent="0 ms";
   $("#outName").value=fileName.replace(/\.[^.]+$/,"");renderAll();toast(msg||`${cues.length} linhas carregadas.`);
   setTimeout(()=>{try{autoCheck().catch(()=>{});}catch(e){}},400);return true;}
 const SUB_RE=/\.(srt|vtt|ass|ssa|sbv|sub|txt)$/i;
@@ -652,7 +667,7 @@ async function openSub(file){
 function autoAfterSub(){if(!ptAutoOn())return;const g=cuesGen;
   (async()=>{await sleep(500);for(let k=0;k<60&&ptBusy;k++)await sleep(250);
     if(g!==cuesGen||ptBusy||isSample||!cues.length)return;autoPT({auto:true});})();}
-function clearSubs(){ptTok++;ptShow("");$("#bPTSave").hidden=true;$("#bPTAsr").hidden=true;try{if(ASR.w)ASR.w.postMessage({type:"stop"});}catch(e){}cues=[];fileName="";subKey="";subOrigin="";isSample=false;totalOffset=0;$("#oVal").textContent="0 ms";suggestions=[];renderSugg();$("#issues").innerHTML="";$("#trStatus").hidden=true;$("#trProg").hidden=true;}
+function clearSubs(){ptTok++;ptShow("");$("#bPTSave").hidden=true;$("#bPTAsr").hidden=true;try{if(ASR.w)ASR.w.postMessage({type:"stop"});}catch(e){}cues=[];fileName="";subKey="";subOrigin="";trBy.clear();subSrcName="";subT0=[];subSig0="";isSample=false;totalOffset=0;$("#oVal").textContent="0 ms";suggestions=[];renderSugg();$("#issues").innerHTML="";$("#trStatus").hidden=true;$("#trProg").hidden=true;}
 let vurl=null;
 function openVideo(file){ptTok++;if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(file);videoFile=file;videoName=file.name;
   /* A legenda atual só se mantém se tiver sido aberta para este mesmo vídeo (mesmo nome de ficheiro). */
@@ -736,9 +751,9 @@ async function osCall(tool,input,ms){
 /* resultado da pesquisa → lista simples (aceita a forma do conector e a da API do OpenSubtitles) */
 function osItem(x){
   if(x&&x.attributes){const a=x.attributes,fd=a.feature_details||{},f=(a.files||[])[0]||{};
-    return {fid:f.file_id,fname:f.file_name||"",lang:a.language||"",rel:a.release||"",com:a.comments||"",dl:+a.download_count||0,hi:!!a.hearing_impaired,mt:!!(a.machine_translated||a.ai_translated),fpo:!!a.foreign_parts_only,hashm:!!a.moviehash_match,title:fd.parent_title||fd.title||fd.movie_name||"",se:fd.season_number,ep:fd.episode_number,year:fd.year};}
+    return {fid:f.file_id,fname:f.file_name||"",lang:a.language||"",rel:a.release||"",com:a.comments||"",dl:+a.download_count||0,hi:!!a.hearing_impaired,mt:!!(a.machine_translated||a.ai_translated),fpo:!!a.foreign_parts_only,hashm:!!a.moviehash_match,title:fd.parent_title||fd.title||fd.movie_name||"",se:fd.season_number,ep:fd.episode_number,year:fd.year,imdb:fd.imdb_id||null,pimdb:fd.parent_imdb_id||null,upl:(a.uploader&&a.uploader.name)||""};}
   const m=(x&&x.movie_info)||{},q=(x&&x.quality_info)||{},u=(x&&x.upload_info)||{},f=((x&&x.files)||[])[0]||{};
-  return {fid:f.file_id,fname:f.file_name||"",lang:(x&&x.language)||"",rel:u.release||"",com:u.comments||"",dl:+q.download_count||0,hi:!!q.hearing_impaired,mt:!!(q.machine_translated||q.ai_translated),fpo:!!q.foreign_parts_only,hashm:!!(x&&x.moviehash_match),title:m.parent_title||m.title||"",se:m.season_number,ep:m.episode_number,year:m.year};}
+  return {fid:f.file_id,fname:f.file_name||"",lang:(x&&x.language)||"",rel:u.release||"",com:u.comments||"",dl:+q.download_count||0,hi:!!q.hearing_impaired,mt:!!(q.machine_translated||q.ai_translated),fpo:!!q.foreign_parts_only,hashm:!!(x&&x.moviehash_match),title:m.parent_title||m.title||"",se:m.season_number,ep:m.episode_number,year:m.year,imdb:m.imdb_id||null,pimdb:m.parent_imdb_id||null,upl:u.uploader_name||""};}
 function osItems(p){let j=p&&typeof p==="object"?p:null;
   if(!j){const s=String(p||""),m=s.match(/```json\s*([\s\S]*?)```/);
     try{j=JSON.parse(m?m[1]:s.slice(s.indexOf("{"),s.lastIndexOf("}")+1));}catch(e){j=null;}
@@ -923,11 +938,11 @@ let ffBusy=false;
 async function ffRun(args,onProg){let total=0;FF.onlog=m=>{const d=m.match(/Duration: (\d+:\d+:\d+\.\d+)/);if(d)total=parseT(d[1]);const t=m.match(/time=(\d+:\d+:\d+\.\d+)/);if(t&&total&&onProg)onProg(Math.min(1,parseT(t[1])/total));};
   try{return await ffCall("exec",{args});}finally{FF.onlog=null;}}
 async function ffProbe(file){const p=await ffMount(file);const lines=[];FF.onlog=m=>lines.push(m);try{await ffCall("exec",{args:["-hide_banner","-i",p]});}finally{FF.onlog=null;}
-  const streams=[];let ai=0,si=0,last=null;lines.forEach(l=>{const m=l.match(/Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([a-z]{2,3})\))?: (Video|Audio|Subtitle|Data|Attachment): ([a-z0-9_]+)(.*)$/i);
-    if(m){last=null;if(m[3]!=="Audio"&&m[3]!=="Subtitle")return;const rest=m[5]||"";
+  const streams=[];let ai=0,si=0,last=null,video=null,dur=0;lines.forEach(l=>{const d=l.match(/Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/);if(d&&!dur)dur=+d[1]*3600+ +d[2]*60+ +d[3];const m=l.match(/Stream #0:(\d+)(?:\[[^\]]*\])?(?:\(([a-z]{2,3})\))?: (Video|Audio|Subtitle|Data|Attachment): ([a-z0-9_]+)(.*)$/i);
+    if(m){last=null;const rest=m[5]||"";if(m[3]==="Video"&&!video&&!/attached pic/i.test(rest)){const fr=rest.match(/([\d.]+) fps/),rs=rest.match(/, (\d{2,5})x(\d{2,5})/);video={fps:fr?+fr[1]:0,w:rs?+rs[1]:0,h:rs?+rs[2]:0};}if(m[3]!=="Audio"&&m[3]!=="Subtitle")return;
       last={kind:m[3]==="Audio"?"a":"s",n:m[3]==="Audio"?ai++:si++,lang:(m[2]||"").toLowerCase(),codec:m[4].toLowerCase(),layout:(rest.match(/\d+ Hz, ([^,]+)/)||[])[1]||"",forced:/\(forced\)/.test(rest),def:/\(default\)/.test(rest),hi:/hearing.impaired/.test(rest),title:""};streams.push(last);return;}
     const t=l.match(/^\s+title\s*:\s*(.+)$/);if(t&&last&&!last.title)last.title=t[1].trim();});
-  return streams;}
+  streams.video=video;streams.dur=dur;return streams;}
 
 /* ---------- Descodificador de som em tempo real («codecs alargados», como no VLC) ----------
    Para os formatos que o navegador não toca (AC3, E-AC3/Dolby Digital Plus, DTS, TrueHD, MP2, WMA…),
@@ -1062,7 +1077,7 @@ async function analyseVideo(file){
   Object.assign(OSUB,{file:null,key:"",st:"",list:[],err:null,errWhere:"",used:null,usedItem:null,more:false,p:null});vinfoShell();renderVinfo();
   VS.osHashP=osHash(file);VS.osHashP.then(h=>{if(VS.file===file){VS.osHash=h;if(!$("#vOS")||!$("#vOS").contains(document.activeElement))osRow();}}).catch(()=>{});
   try{await ffLoad(m=>ffMsg(m,0));ffMsg("A analisar as faixas do vídeo…",null);
-    const st=await ffProbe(file);if(videoFile!==file)return;
+    const st=await ffProbe(file);if(videoFile!==file)return;VS.video=st.video||null;VS.dur=st.dur||0;
     VS.audio=st.filter(s=>s.kind==="a");VS.subs=st.filter(s=>s.kind==="s");
     const pa=VS.audio.find(isPt)||VS.audio.find(s=>s.def)||VS.audio[0];VS.audioPick=pa||null;
     VS.audioState=!pa?"none":nativeAudio(pa.codec)?"ok":"live";
@@ -1426,7 +1441,7 @@ $("#bUndo").onclick=doUndo;
 
 /* ---------- Separadores ---------- */
 const TABS=["edit","tr","sync","check","exp"];
-function openTab(n){if(!TABS.includes(n))n="edit";$$(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===n));TABS.forEach(t=>$("#p-"+t).hidden=t!==n);if(n==="exp")renderPreview();if(n==="tr")renderCmp();}
+function openTab(n){if(!TABS.includes(n))n="edit";$$(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===n));TABS.forEach(t=>$("#p-"+t).hidden=t!==n);if(n==="exp"){renderPreview();const ob=$("#osPrep");if(ob&&!ob.hidden)upRender();}if(n==="tr")renderCmp();}
 $$(".tab").forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
 $("#bSaveTop").onclick=()=>openTab("exp");
 
@@ -1576,7 +1591,8 @@ ${JSON.stringify(texts.map((t,i)=>({i,t})))}`,{modelTier:"default",signal:ctl.si
   if(Array.isArray(res))res.forEach(o=>{if(o&&typeof o.t==="string"&&out[+o.i]!==undefined)out[+o.i]=o.t.trim();});
   return out;}
 /* traduz uma lista de textos com o motor indicado; devolve as traduções pela mesma ordem ("" = sem tradução) */
-async function trBatch(eng,texts,from,to,ctx){
+async function trBatch(eng,texts,from,to,ctx){const r=await trBatch0(eng,texts,from,to,ctx);trBy.add(eng==="deepl"?"DeepL":"Claude");return r;}
+async function trBatch0(eng,texts,from,to,ctx){
   if(eng==="deepl"){const tgt=DL_TGT[to]||"PT-PT";let src=from&&from!=="auto"?from.split("-")[0].toUpperCase():null;if(src&&src===tgt.split("-")[0])src=null;
     return (await dlCall(texts.map(trPrep),tgt,src,ctx?ctx.slice(-290):null)).map(trWrap);}
   return clCall(texts,from,to,ctx);}
@@ -2157,6 +2173,98 @@ $("#bSave").onclick=async()=>{const f=$("#outFmt").value;const base=($("#outName
     await dl.save({filename:base+".zip",data});$("#saveInfo").textContent=`Guardado: ${base}.zip, que contém ${name}. Extraia o ficheiro para a pasta do vídeo.`;}
   catch(e){$("#saveInfo").textContent=e&&e.code==="declined"?"Guardar cancelado.":"Não foi possível guardar ("+((e&&e.code)||"erro")+"). Use «Copiar conteúdo».";}};
 $("#bCopy").onclick=async()=>{const ok=await copyText(build($("#outFmt").value));if(ok)toast("Conteúdo copiado.");else{const r=document.createRange();r.selectNodeContents($("#preview"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selecionado. Prima Ctrl+C.");}};
+
+/* ---------- Preparar envio para o OpenSubtitles ----------
+   O conector só pesquisa e descarrega; o envio é feito pelo utilizador, com a conta dele (aplicação OpenSubtitles Uploader ou site).
+   Aqui junta-se a legenda (.srt com o nome do vídeo) e uma ficha com os dados do formulário de envio. */
+const UP_LANG={"pt-PT":["Português (Portugal)","Portuguese","pt","português de Portugal"],"pt-BR":["Português (Brasil)","Portuguese (BR)","pt-BR","português do Brasil"],
+  en:["Inglês","English","en","inglês"],es:["Espanhol","Spanish","es","espanhol"],fr:["Francês","French","fr","francês"],it:["Italiano","Italian","it","italiano"],
+  de:["Alemão","German","de","alemão"],nl:["Neerlandês","Dutch","nl","neerlandês"]};
+const UP_TAG={eng:"en",en:"en",spa:"es",es:"es",fre:"fr",fra:"fr",fr:"fr",ita:"it",it:"it",ger:"de",deu:"de",de:"de",dut:"nl",nld:"nl",nl:"nl"}; /* etiquetas de língua das faixas (por/pt fica de fora: pode ser PT-PT ou PT-BR) */
+const UP_APP="https://github.com/vankasteelj/opensubtitles-uploader/releases",UP_SITE="https://www.opensubtitles.org/pt";
+const UP={searching:false,gen:-1,com:null};
+function cuesSig(){return cues.map(c=>c.t).join("\u0001");}
+function fpsNice(f){if(!f)return "";const s=[23.976,24,25,29.97,30,47.952,48,50,59.94,60].find(x=>Math.abs(x-f)<0.011);return String(s||Math.round(f*1000)/1000).replace(".",",");}
+/* legenda para surdos? (descrições de sons entre parênteses retos, nomes de quem fala, notas musicais) */
+function hiGuess(){let n=0;for(const c of cues)if(/\[[^\]]{2,}\]|\([A-ZÀ-Ý][^)]{2,}\)|♪|^\s*-?\s*[A-ZÀ-Ý][A-ZÀ-Ý .'-]{2,}:/m.test(stripTags(c.t)))n++;return cues.length>0&&n>=Math.max(3,cues.length*0.03);}
+const upTT=id=>id?"tt"+String(id).replace(/^tt/i,"").padStart(7,"0"):"";
+const upSafe=s=>String(s).replace(/[\\/:*?"<>|]/g,"_");
+function upCollect(){
+  const f=VS.file,base=f?f.name.replace(/\.[^.]+$/,""):($("#outName").value||"legenda").replace(/\.(pt|pt-BR|en)$/i,"");
+  const o=subOrigin,ui=OSUB.usedItem,emb=/^embedded/.test(o),tr=cues.filter(c=>c.orig!=null),untr=tr.length?cues.length-tr.length:0;
+  /* língua: pelo texto; se não der, pela etiqueta da faixa do vídeo (legendas incorporadas) ou pela língua indicada no OpenSubtitles */
+  const tk=(()=>{const x=emb&&(VS.subs||[]).find(z=>z.n===VS.activeSub);return (x&&UP_TAG[String(x.lang||"").toLowerCase()])||"";})();
+  const g=guessLang(cues).lang||(!tr.length?tk:""),L=UP_LANG[g]||null,ln=c=>(UP_LANG[c]||[])[3]||"";
+  const src=tr.length?(guessLang(tr.map(c=>({t:c.orig}))).lang||tk||(o==="os"&&ui?ui.lang:"")):"";
+  const pq=osParseQ(f?(VS.osQuery||niceTitle(f.name)):base);
+  const it=f&&OSUB.file===f?(OSUB.list||[]).find(i=>i.tok&&(i.imdb||i.pimdb)):null;
+  const ti=it?{t:it.title,se:it.se,ep:it.ep,y:it.year}:{t:pq.query,se:pq.season_number,ep:pq.episode_number,y:pq.year};
+  const title=(ti.t||"—")+(ti.se!=null&&ti.ep!=null?` — T${ti.se} E${String(ti.ep).padStart(2,"0")}`:ti.y?` (${ti.y})`:"");
+  const eng=[...trBy];let origem,from;
+  if(o==="os"&&ui){origem=`OpenSubtitles: legenda em ${ln(ui.lang)||ui.lang} «${ui.rel||ui.fname}»${ui.upl?`, enviada por ${ui.upl}`:""}`;from=` do OpenSubtitles (${ui.upl?ui.upl+", ":""}«${ui.rel||ui.fname}»)`;}
+  else if(emb){const l=ln(tr.length?src:g);origem="legenda"+(l?" em "+l:"")+" incorporada no vídeo";from=" incorporada no vídeo";}
+  else if(o==="asr"){origem="transcrição automática do som (Whisper)";from=" obtida por transcrição automática do som (Whisper)";}
+  else if(o==="file"){origem=`ficheiro «${subSrcName||fileName}»`;from="";}
+  else{origem="legenda criada no Legendário";from="";}
+  let trTxt="Não (legenda original)",flag="";
+  if(tr.length){if(eng.length){trTxt="Automática ("+eng.join(" + ")+")";
+      flag=eng.includes("Claude")&&eng.includes("DeepL")?"marque «machine translated» e/ou «AI translated», conforme o formulário":eng.includes("Claude")?"marque «AI translated» (tradução por IA)":"marque «machine translated» (tradução automática)";}
+    else trTxt="Sim (memória de tradução ou manual) — confirme";}
+  const tCh=subT0.length?(cues.length!==subT0.length||cues.some((c,i)=>Math.abs(c.s-subT0[i])>0.05)):false,xCh=subSig0?cuesSig()!==subSig0:false;
+  const com=[];
+  if(tr.length)com.push(`${eng.length?"Tradução automática ("+eng.join(" + ")+")":"Tradução"} para ${L?L[3]:"esta língua"}${g==="pt-PT"?" (AO90)":""}${src||from?" a partir da legenda"+(ln(src)?" em "+ln(src):"")+from:""}.`);
+  else if(o==="asr")com.push("Transcrição automática do som (Whisper).");
+  else if(o==="os"&&ui&&(tCh||xCh))com.push(`Baseada na legenda de ${ui.upl||"outro utilizador"} («${ui.rel||ui.fname}»)${xCh?", com correções de texto":""}.`);
+  if(f&&tCh&&o!=="asr")com.push(`Sincronizada para ${base}.`);
+  const W=[];
+  if(!f)W.push({t:"Abra também o vídeo correspondente: sem ele não é possível indicar a versão, o FPS nem a impressão digital do vídeo."});
+  const is=findIssues(),bad=is.filter(x=>x[1]==="bad").length,warn=is.length-bad;
+  if(is.length)W.push({t:`A verificação encontrou ${[bad?bad+(bad>1?" erros":" erro"):"",warn?warn+(warn>1?" avisos":" aviso"):""].filter(Boolean).join(" e ")} (separador Verificar).`,btn:"osPrepChk"});
+  if(untr)W.push({t:`${untr} ${untr>1?"linhas continuam":"linha continua"} na língua original.`});
+  if(!g)W.push({t:"Não foi possível identificar a língua da legenda; escolha-a no formulário."});
+  if(o==="os"&&!tr.length&&!tCh)W.push({t:xCh?"Esta legenda veio do OpenSubtitles e só tem alterações de texto (os tempos são os mesmos): envie-a apenas se as correções forem relevantes.":"Esta legenda veio do OpenSubtitles e não foi alterada: não é preciso enviá-la de novo."});
+  return {f,base,L,title,qTitle:ti.t||base,imdb:it?upTT(it.imdb):"",pimdb:it&&it.se!=null?upTT(it.pimdb):"",origem,trTxt,flag,com:com.join(" "),
+    hash:f&&VS.file===f?VS.osHash||"":"",fps:f&&VS.video?fpsNice(VS.video.fps):"",size:f?f.size:0,n:cues.length,hi:hiGuess(),subName:base+(L?"."+L[2]:"")+".srt",W};}
+/* linhas da ficha: em HTML (painel) ou em texto (ficheiro e área de transferência) */
+function upRows(d,html){const e=html?esc:(x=>x),a=(u,t)=>html?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:t;
+  const imdb=UP.searching?"A identificar no OpenSubtitles…":d.imdb?a(`https://www.imdb.com/title/${d.imdb}/`,d.imdb)+(d.pimdb?" (série: "+a(`https://www.imdb.com/title/${d.pimdb}/`,d.pimdb)+")":""):
+    html?"Não identificado — "+a(`https://www.imdb.com/find/?q=${encodeURIComponent(d.qTitle)}`,"procurar no IMDb"):`Não identificado — procure «${d.qTitle}» em https://www.imdb.com`;
+  return [["Título",e(d.title)],["IMDb",imdb],["Língua",e(d.L?`${d.L[0]} — no formulário: «${d.L[1]}»`:"Não identificada")],
+    ["Versão (release)",e(d.f?d.base:"—")],["Ficheiro da legenda",e(d.subName)],["FPS",e(d.fps||"—")],["Impressão digital (hash)",e(d.hash||"—")],
+    ["Tamanho do vídeo",d.size?(html?d.size.toLocaleString("pt-PT"):String(d.size))+" bytes":"—"],["Linhas",String(d.n)],
+    ["Para surdos",d.hi?"Provavelmente sim (confirme)":"Não"],["Tradução",e(d.trTxt+(d.flag?" — "+d.flag:""))],["Origem",e(d.origem)]];}
+function upRender(){const box=$("#osPrep");if(!box)return;box.hidden=false;
+  if(isSample||!cues.length){box.innerHTML=`<ul class="uplw"><li>Abra ou crie a sua legenda primeiro (botão «Abrir legenda»).</li></ul>`;return;}
+  if(UP.gen!==cuesGen)UP.com=null;UP.gen=cuesGen;const d=upCollect();
+  box.innerHTML=(d.W.length?`<ul class="uplw">${d.W.map(w=>`<li>${esc(w.t)}${w.btn?` <button class="btn small" id="${w.btn}">Ver</button>`:""}</li>`).join("")}</ul>`:"")+
+    `<dl class="upl">${upRows(d,true).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`+
+    `<label class="hint uplc" for="osPrepCom">Comentário sugerido (pode alterar):</label><textarea id="osPrepCom" rows="3"></textarea>`+
+    `<div class="bar" style="margin-top:8px"><button class="btn primary" id="osPrepSave">Guardar legenda e ficha (.zip)</button><button class="btn" id="osPrepCopy">Copiar dados</button></div>`+
+    `<div class="bar"><a class="btn" href="${UP_APP}" target="_blank" rel="noopener" title="Aplicação gratuita do OpenSubtitles para Windows e Linux">OpenSubtitles Uploader</a><a class="btn" href="${UP_SITE}" target="_blank" rel="noopener">Abrir o OpenSubtitles.org</a></div>`+
+    `<p class="hint" id="osPrepInfo">Recomendado: na aplicação OpenSubtitles Uploader, arraste o vídeo e a legenda; a aplicação identifica o episódio e regista a impressão digital do vídeo. No site, entre na sua conta e use a opção de envio. As legendas passam para o OpenSubtitles.com cerca de 3 horas depois.</p>`;
+  const ta=$("#osPrepCom");ta.value=UP.com!=null?UP.com:d.com;ta.oninput=()=>{UP.com=ta.value;};}
+function upText(){const d=upCollect(),ta=$("#osPrepCom"),com=ta&&!$("#osPrep").hidden?ta.value:(UP.com!=null?UP.com:d.com);
+  return [`Envio para o OpenSubtitles — dados preparados pelo Legendário em ${new Date().toLocaleDateString("pt-PT")}`,"",...upRows(d,false).map(([k,v])=>`${k}: ${v}`),
+    "","Comentário:",com||"—","","Como enviar:",`- OpenSubtitles Uploader (recomendado): ${UP_APP}`,"  Arraste o vídeo e a legenda, confirme os dados e envie.",
+    `- Site: ${UP_SITE} (entre na sua conta e use a opção de envio).`,...(d.W.length?["","Avisos:",...d.W.map(w=>"- "+w.t)]:[])].join("\r\n")+"\r\n";}
+async function upSave(){if(isSample||!cues.length){toast("Abra ou crie a sua legenda primeiro.");return;}
+  const d=upCollect(),info=$("#osPrepInfo"),zipName=upSafe(d.base)+".envio-opensubtitles.zip",say=t=>{if(info)info.textContent=t;};
+  const dl=await cap("downloads");if(!dl||!window.JSZip){say("Guardar não está disponível aqui. Use «Copiar dados» e, em «Guardar legenda», «Copiar conteúdo».");return;}
+  try{const zip=new JSZip();zip.file(upSafe(d.subName),"﻿"+build("srt"));zip.file(upSafe(d.base)+".envio-opensubtitles.txt","﻿"+upText());
+    const data=await zip.generateAsync({type:"uint8array"});await dl.save({filename:zipName,data});
+    say(`Guardado: ${zipName}, com a legenda (${d.subName}) e a ficha de envio. Extraia-os para a pasta do vídeo e envie a legenda com a aplicação OpenSubtitles Uploader ou no site.`);}
+  catch(e){say(e&&e.code==="declined"?"Guardar cancelado.":"Não foi possível guardar ("+((e&&e.code)||"erro")+"). Use «Copiar dados».");}}
+async function upCopy(){if(await copyText(upText())){toast("Dados copiados.");return;}
+  const el=$("#osPrep .upl");if(!el)return;const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selecionado. Prima Ctrl+C.");}
+async function osPrep(){upRender();if(isSample||!cues.length)return;const f=VS.file;if(!f)return;
+  if(VS.osHashP&&!VS.osHash){try{VS.osHash=(await osTimeout(VS.osHashP,5000))||"";}catch(e){}if(VS.file===f)upRender();}
+  /* identifica o episódio ou o filme no OpenSubtitles (só pesquisa; não gasta downloads) */
+  let job=null;
+  if(OSUB.file===f&&OSUB.st==="searching"&&OSUB.p)job=OSUB.p;
+  else if(!(OSUB.file===f&&(OSUB.st==="done"||OSUB.st==="error"))){if(!OSUB.avail){try{await osCheck();}catch(e){}}if(osUsable())job=osSearch(f);}
+  if(!job)return;UP.searching=true;upRender();try{await job;}catch(e){}UP.searching=false;if(VS.file===f&&!$("#osPrep").hidden)upRender();}
+$("#bOsPrep").onclick=()=>{osPrep().catch(e=>{UP.searching=false;const b=$("#osPrep");b.hidden=false;b.innerHTML=`<ul class="uplw"><li>Não foi possível preparar o envio (${esc((e&&(e.message||e.code))||"erro")}).</li></ul>`;});};
+$("#osPrep").onclick=e=>{const id=e.target&&e.target.id;if(id==="osPrepChk"){openTab("check");renderIssues();}else if(id==="osPrepSave")upSave();else if(id==="osPrepCopy")upCopy();};
 
 /* ---------- Arranque ---------- */
 loadSample();
