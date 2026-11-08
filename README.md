@@ -2,7 +2,7 @@
 
 Leitor de vídeo com legendas, tradução automática para português de Portugal e ferramentas de edição de legendas. É um projeto pessoal do Rogério Duarte, desenvolvido com o Claude.
 
-- **Abrir o Legendário:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6 (versão 18).
+- **Abrir o Legendário:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6 (versão 19).
 - **Repositório:** privado. Guarda o código da página, os testes e o resumo técnico do projeto.
 - **Página Notion do projeto:** https://app.notion.com/p/4124d6df0365815b8c14c3388697e13d (resumo, estado e pendentes).
 
@@ -27,7 +27,7 @@ O Claude lê o ficheiro `CLAUDE.md`, que contém:
   - corrige a ortografia (Acordo Ortográfico de 1990).
 - Tradução em tempo real, com legenda dupla e memória de tradução.
 - Sincronização automática e manual, verificação de legibilidade e corretor PT-PT palavra a palavra.
-- Preparação do envio de legendas para o OpenSubtitles: ficha com os dados do formulário e legenda pronta a enviar (o envio é feito com a conta do utilizador).
+- Preparação do envio de legendas para o OpenSubtitles: ficha com os dados do formulário do opensubtitles.org e legenda pronta a enviar. O envio é feito com a conta do utilizador. O OpenSubtitles não aceita legendas em português traduzidas automaticamente ou por IA.
 
 ## Conectores necessários (claude.ai › Definições › Conectores)
 

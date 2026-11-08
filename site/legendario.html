@@ -99,6 +99,7 @@ details.look summary{cursor:pointer;color:var(--muted);font-size:13px}
 .upl dd{margin:0;overflow-wrap:anywhere}
 .uplw{margin:8px 0 0;padding:0 0 0 18px;font-size:13px;color:var(--warn)}
 .uplw li{margin:3px 0}
+.uplw li.bad{color:var(--bad);font-weight:600}
 .uplc{display:block;margin-top:2px}
 #osPrepCom{display:block;width:100%;box-sizing:border-box;min-height:64px;margin-top:4px;resize:vertical;font-size:13.5px;line-height:1.35}
 @media (max-width:520px){.upl{grid-template-columns:1fr;gap:1px 0}.upl dd{margin-bottom:7px}}
@@ -454,7 +455,7 @@ kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border
       </div>
       <div class="tool">
         <h3>Enviar para o OpenSubtitles</h3>
-        <p class="hint">Prepara a legenda e os dados do formulário de envio. O envio é feito por si, com a sua conta do OpenSubtitles, na aplicação OpenSubtitles Uploader ou no site.</p>
+        <p class="hint">Prepara a legenda e os dados do formulário de envio do OpenSubtitles. O envio é feito por si, com a sua conta, no site opensubtitles.org. O OpenSubtitles não aceita legendas em português traduzidas automaticamente ou por IA.</p>
         <div class="bar"><button class="btn" id="bOsPrep">Preparar envio p/ OpenSubtitles</button></div>
         <div id="osPrep" hidden></div>
       </div>
@@ -2175,89 +2176,103 @@ $("#bSave").onclick=async()=>{const f=$("#outFmt").value;const base=($("#outName
 $("#bCopy").onclick=async()=>{const ok=await copyText(build($("#outFmt").value));if(ok)toast("Conteúdo copiado.");else{const r=document.createRange();r.selectNodeContents($("#preview"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selecionado. Prima Ctrl+C.");}};
 
 /* ---------- Preparar envio para o OpenSubtitles ----------
-   O conector só pesquisa e descarrega; o envio é feito pelo utilizador, com a conta dele (aplicação OpenSubtitles Uploader ou site).
-   Aqui junta-se a legenda (.srt com o nome do vídeo) e uma ficha com os dados do formulário de envio. */
-const UP_LANG={"pt-PT":["Português (Portugal)","Portuguese","pt","português de Portugal"],"pt-BR":["Português (Brasil)","Portuguese (BR)","pt-BR","português do Brasil"],
-  en:["Inglês","English","en","inglês"],es:["Espanhol","Spanish","es","espanhol"],fr:["Francês","French","fr","francês"],it:["Italiano","Italian","it","italiano"],
-  de:["Alemão","German","de","alemão"],nl:["Neerlandês","Dutch","nl","neerlandês"]};
+   O conector só pesquisa e descarrega; o envio é feito pelo utilizador, com a conta dele, no formulário do opensubtitles.org
+   (a aplicação OpenSubtitles Uploader usa a interface antiga, que desde 2024 exige conta VIP).
+   A ficha segue a ordem do formulário. O formulário só aceita pelo endereço o ID do IMDb e a língua.
+   Regra do OpenSubtitles (verificada no formulário em 2026-11-08): não aceita legendas traduzidas automaticamente ou por IA
+   em português, português do Brasil, inglês e neerlandês (e polaco). */
+/* [nome, rótulo no formulário (versão PT do site), sufixo do ficheiro, forma em frase, código do opensubtitles.org] */
+const UP_LANG={"pt-PT":["Português (Portugal)","Português (pt)","pt","português de Portugal","por"],"pt-BR":["Português (Brasil)","Portuguese (BR)","pt-BR","português do Brasil","pob"],
+  en:["Inglês","English","en","inglês","eng"],es:["Espanhol","Spanish","es","espanhol","spa"],fr:["Francês","French","fr","francês","fre"],it:["Italiano","Italian","it","italiano","ita"],
+  de:["Alemão","German","de","alemão","ger"],nl:["Neerlandês","Dutch","nl","neerlandês","dut"]};
+const UP_NOAI={"pt-PT":1,"pt-BR":1,en:1,nl:1};
 const UP_TAG={eng:"en",en:"en",spa:"es",es:"es",fre:"fr",fra:"fr",fr:"fr",ita:"it",it:"it",ger:"de",deu:"de",de:"de",dut:"nl",nld:"nl",nl:"nl"}; /* etiquetas de língua das faixas (por/pt fica de fora: pode ser PT-PT ou PT-BR) */
-const UP_APP="https://github.com/vankasteelj/opensubtitles-uploader/releases",UP_SITE="https://www.opensubtitles.org/pt";
+const UP_FORM="https://www.opensubtitles.org/pt/upload";
 const UP={searching:false,gen:-1,com:null};
 function cuesSig(){return cues.map(c=>c.t).join("\u0001");}
 function fpsNice(f){if(!f)return "";const s=[23.976,24,25,29.97,30,47.952,48,50,59.94,60].find(x=>Math.abs(x-f)<0.011);return String(s||Math.round(f*1000)/1000).replace(".",",");}
+/* valor igual ao da lista FPS do formulário (o ffmpeg mostra 23.98 para 23,976) */
+function fpsForm(f){if(!f)return "";const s=[23.976,24,25,29.97,30,50,59.94,60].find(x=>Math.abs(x-f)<0.02);return s?s.toFixed(3):"";}
 /* legenda para surdos? (descrições de sons entre parênteses retos, nomes de quem fala, notas musicais) */
 function hiGuess(){let n=0;for(const c of cues)if(/\[[^\]]{2,}\]|\([A-ZÀ-Ý][^)]{2,}\)|♪|^\s*-?\s*[A-ZÀ-Ý][A-ZÀ-Ý .'-]{2,}:/m.test(stripTags(c.t)))n++;return cues.length>0&&n>=Math.max(3,cues.length*0.03);}
+const upNum=id=>id?String(Number(String(id).replace(/^tt/i,""))||""):"";
 const upTT=id=>id?"tt"+String(id).replace(/^tt/i,"").padStart(7,"0"):"";
 const upSafe=s=>String(s).replace(/[\\/:*?"<>|]/g,"_");
+/* nome da versão sem marcas de sites, como [EZTVx.to] ou (site.com) */
+const upRel=b=>String(b).replace(/\s*\[[^\]]*\]\s*/g,"").replace(/\s*\((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\)\s*/gi,"").replace(/[ ._-]+$/,"");
 function upCollect(){
   const f=VS.file,base=f?f.name.replace(/\.[^.]+$/,""):($("#outName").value||"legenda").replace(/\.(pt|pt-BR|en)$/i,"");
   const o=subOrigin,ui=OSUB.usedItem,emb=/^embedded/.test(o),tr=cues.filter(c=>c.orig!=null),untr=tr.length?cues.length-tr.length:0;
   /* língua: pelo texto; se não der, pela etiqueta da faixa do vídeo (legendas incorporadas) ou pela língua indicada no OpenSubtitles */
   const tk=(()=>{const x=emb&&(VS.subs||[]).find(z=>z.n===VS.activeSub);return (x&&UP_TAG[String(x.lang||"").toLowerCase()])||"";})();
-  const g=guessLang(cues).lang||(!tr.length?tk:""),L=UP_LANG[g]||null,ln=c=>(UP_LANG[c]||[])[3]||"";
+  const g=guessLang(cues).lang||(!tr.length?tk:""),L=UP_LANG[g]||null,ln=c=>(UP_LANG[c]||[])[3]||"",noAI=!!UP_NOAI[g];
   const src=tr.length?(guessLang(tr.map(c=>({t:c.orig}))).lang||tk||(o==="os"&&ui?ui.lang:"")):"";
   const pq=osParseQ(f?(VS.osQuery||niceTitle(f.name)):base);
   const it=f&&OSUB.file===f?(OSUB.list||[]).find(i=>i.tok&&(i.imdb||i.pimdb)):null;
   const ti=it?{t:it.title,se:it.se,ep:it.ep,y:it.year}:{t:pq.query,se:pq.season_number,ep:pq.episode_number,y:pq.year};
-  const title=(ti.t||"—")+(ti.se!=null&&ti.ep!=null?` — T${ti.se} E${String(ti.ep).padStart(2,"0")}`:ti.y?` (${ti.y})`:"");
+  const isEp=ti.se!=null&&ti.ep!=null,title=(ti.t||"—")+(isEp?` — T${ti.se} E${String(ti.ep).padStart(2,"0")}`:ti.y?` (${ti.y})`:"");
   const eng=[...trBy];let origem,from;
   if(o==="os"&&ui){origem=`OpenSubtitles: legenda em ${ln(ui.lang)||ui.lang} «${ui.rel||ui.fname}»${ui.upl?`, enviada por ${ui.upl}`:""}`;from=` do OpenSubtitles (${ui.upl?ui.upl+", ":""}«${ui.rel||ui.fname}»)`;}
   else if(emb){const l=ln(tr.length?src:g);origem="legenda"+(l?" em "+l:"")+" incorporada no vídeo";from=" incorporada no vídeo";}
   else if(o==="asr"){origem="transcrição automática do som (Whisper)";from=" obtida por transcrição automática do som (Whisper)";}
   else if(o==="file"){origem=`ficheiro «${subSrcName||fileName}»`;from="";}
   else{origem="legenda criada no Legendário";from="";}
-  let trTxt="Não (legenda original)",flag="";
-  if(tr.length){if(eng.length){trTxt="Automática ("+eng.join(" + ")+")";
-      flag=eng.includes("Claude")&&eng.includes("DeepL")?"marque «machine translated» e/ou «AI translated», conforme o formulário":eng.includes("Claude")?"marque «AI translated» (tradução por IA)":"marque «machine translated» (tradução automática)";}
-    else trTxt="Sim (memória de tradução ou manual) — confirme";}
+  const W=[];let trTxt="Não (legenda original)";const machine=tr.length>0&&eng.length>0;
+  if(machine){trTxt="Automática ("+eng.join(" + ")+")"+(noAI?` — o OpenSubtitles não a aceita em ${ln(g)}`:"");
+    if(noAI)W.push({t:`O OpenSubtitles não aceita legendas traduzidas automaticamente ou por IA em ${ln(g)}. Esta legenda não deve ser enviada: só são aceites legendas feitas ou traduzidas por pessoas.`,bad:true});}
+  else if(tr.length){trTxt="Sim (memória de tradução ou manual) — confirme";
+    if(noAI)W.push({t:`Se a tradução foi feita por tradutor automático ou por IA (também através da memória de tradução), o OpenSubtitles não a aceita em ${ln(g)}.`,bad:true});}
+  if(o==="asr"&&noAI)W.push({t:`Esta legenda foi obtida por transcrição automática (IA). Em ${ln(g)}, o OpenSubtitles só aceita legendas feitas por pessoas.`,bad:true});
   const tCh=subT0.length?(cues.length!==subT0.length||cues.some((c,i)=>Math.abs(c.s-subT0[i])>0.05)):false,xCh=subSig0?cuesSig()!==subSig0:false;
   const com=[];
   if(tr.length)com.push(`${eng.length?"Tradução automática ("+eng.join(" + ")+")":"Tradução"} para ${L?L[3]:"esta língua"}${g==="pt-PT"?" (AO90)":""}${src||from?" a partir da legenda"+(ln(src)?" em "+ln(src):"")+from:""}.`);
   else if(o==="asr")com.push("Transcrição automática do som (Whisper).");
   else if(o==="os"&&ui&&(tCh||xCh))com.push(`Baseada na legenda de ${ui.upl||"outro utilizador"} («${ui.rel||ui.fname}»)${xCh?", com correções de texto":""}.`);
-  if(f&&tCh&&o!=="asr")com.push(`Sincronizada para ${base}.`);
-  const W=[];
-  if(!f)W.push({t:"Abra também o vídeo correspondente: sem ele não é possível indicar a versão, o FPS nem a impressão digital do vídeo."});
+  if(f&&tCh&&o!=="asr")com.push(`Sincronizada para ${upRel(base)}.`);
+  if(!f)W.push({t:"Abra também o vídeo correspondente: sem ele não é possível indicar o nome da versão nem o FPS."});
   const is=findIssues(),bad=is.filter(x=>x[1]==="bad").length,warn=is.length-bad;
   if(is.length)W.push({t:`A verificação encontrou ${[bad?bad+(bad>1?" erros":" erro"):"",warn?warn+(warn>1?" avisos":" aviso"):""].filter(Boolean).join(" e ")} (separador Verificar).`,btn:"osPrepChk"});
   if(untr)W.push({t:`${untr} ${untr>1?"linhas continuam":"linha continua"} na língua original.`});
   if(!g)W.push({t:"Não foi possível identificar a língua da legenda; escolha-a no formulário."});
   if(o==="os"&&!tr.length&&!tCh)W.push({t:xCh?"Esta legenda veio do OpenSubtitles e só tem alterações de texto (os tempos são os mesmos): envie-a apenas se as correções forem relevantes.":"Esta legenda veio do OpenSubtitles e não foi alterada: não é preciso enviá-la de novo."});
-  return {f,base,L,title,qTitle:ti.t||base,imdb:it?upTT(it.imdb):"",pimdb:it&&it.se!=null?upTT(it.pimdb):"",origem,trTxt,flag,com:com.join(" "),
-    hash:f&&VS.file===f?VS.osHash||"":"",fps:f&&VS.video?fpsNice(VS.video.fps):"",size:f?f.size:0,n:cues.length,hi:hiGuess(),subName:base+(L?"."+L[2]:"")+".srt",W};}
-/* linhas da ficha: em HTML (painel) ou em texto (ficheiro e área de transferência) */
+  const fpsV=f&&VS.video?VS.video.fps:0,hd=f&&VS.video&&VS.video.h?VS.video.h>=720:/\b(720|1080|2160)p\b/i.test(base);
+  const boxes=[hd?"Legendas para filmes de alta definição":"",hiGuess()?"Legendas para deficientes auditivos (confirme)":"",machine&&!noAI?"Legendas feitas por tradutor automático":""].filter(Boolean);
+  const imdbN=it?upNum(it.imdb):"",pimdbN=it&&isEp?upNum(it.pimdb):"";
+  W.sort((a,b)=>(b.bad?1:0)-(a.bad?1:0));
+  return {f,base,rel:f?upRel(base):"",L,title,isEp,qTitle:ti.t||base,imdbN,pimdbN,origem,trTxt,com:com.join(" "),
+    fps:fpsForm(fpsV),fpsRaw:fpsNice(fpsV),boxes,subName:base+(L?"."+L[2]:"")+".srt",W,blocked:W.some(w=>w.bad),
+    form:UP_FORM+(imdbN?"/idmovieimdb-"+imdbN:"")+(L?"/sublanguageid-"+L[4]:"")};}
+/* linhas da ficha, pela ordem do formulário: em HTML (painel) ou em texto (ficheiro e área de transferência) */
 function upRows(d,html){const e=html?esc:(x=>x),a=(u,t)=>html?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:t;
-  const imdb=UP.searching?"A identificar no OpenSubtitles…":d.imdb?a(`https://www.imdb.com/title/${d.imdb}/`,d.imdb)+(d.pimdb?" (série: "+a(`https://www.imdb.com/title/${d.pimdb}/`,d.pimdb)+")":""):
-    html?"Não identificado — "+a(`https://www.imdb.com/find/?q=${encodeURIComponent(d.qTitle)}`,"procurar no IMDb"):`Não identificado — procure «${d.qTitle}» em https://www.imdb.com`;
-  return [["Título",e(d.title)],["IMDb",imdb],["Língua",e(d.L?`${d.L[0]} — no formulário: «${d.L[1]}»`:"Não identificada")],
-    ["Versão (release)",e(d.f?d.base:"—")],["Ficheiro da legenda",e(d.subName)],["FPS",e(d.fps||"—")],["Impressão digital (hash)",e(d.hash||"—")],
-    ["Tamanho do vídeo",d.size?(html?d.size.toLocaleString("pt-PT"):String(d.size))+" bytes":"—"],["Linhas",String(d.n)],
-    ["Para surdos",d.hi?"Provavelmente sim (confirme)":"Não"],["Tradução",e(d.trTxt+(d.flag?" — "+d.flag:""))],["Origem",e(d.origem)]];}
+  const imdb=UP.searching?"A identificar no OpenSubtitles…":d.imdbN?a(`https://www.imdb.com/title/${upTT(d.imdbN)}/`,d.imdbN)+(d.isEp?" (episódio)":"")+(d.pimdbN?" · série: "+a(`https://www.imdb.com/title/${upTT(d.pimdbN)}/`,d.pimdbN):""):
+    (html?"Não identificado — "+a(`https://www.imdb.com/find/?q=${encodeURIComponent(d.qTitle)}`,"procurar no IMDb"):`Não identificado — procure «${d.qTitle}» em https://www.imdb.com`)+(d.isEp?" (use o número do episódio, não o da série)":"");
+  const fps=d.fps?d.fps:d.fpsRaw?`${d.fpsRaw} (não existe na lista do formulário; deixe «Seleccionar»)`:"—";
+  return [["Título",e(d.title)],["Idioma",e(d.L?`${d.L[0]} — escolha «${d.L[1]}»`:"Não identificado")],["ID no IMDB",imdb],["FPS",e(fps)],
+    ["Nome Original",e(d.rel||"—")],["Caixas a marcar",e(d.boxes.length?d.boxes.join("; "):"nenhuma")],["Ficheiro da legenda",e(d.subName)],
+    ["Tradução",e(d.trTxt)],["Origem",e(d.origem)]];}
 function upRender(){const box=$("#osPrep");if(!box)return;box.hidden=false;
   if(isSample||!cues.length){box.innerHTML=`<ul class="uplw"><li>Abra ou crie a sua legenda primeiro (botão «Abrir legenda»).</li></ul>`;return;}
   if(UP.gen!==cuesGen)UP.com=null;UP.gen=cuesGen;const d=upCollect();
-  box.innerHTML=(d.W.length?`<ul class="uplw">${d.W.map(w=>`<li>${esc(w.t)}${w.btn?` <button class="btn small" id="${w.btn}">Ver</button>`:""}</li>`).join("")}</ul>`:"")+
+  box.innerHTML=(d.W.length?`<ul class="uplw">${d.W.map(w=>`<li${w.bad?' class="bad"':""}>${esc(w.t)}${w.btn?` <button class="btn small" id="${w.btn}">Ver</button>`:""}</li>`).join("")}</ul>`:"")+
     `<dl class="upl">${upRows(d,true).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`+
-    `<label class="hint uplc" for="osPrepCom">Comentário sugerido (pode alterar):</label><textarea id="osPrepCom" rows="3"></textarea>`+
-    `<div class="bar" style="margin-top:8px"><button class="btn primary" id="osPrepSave">Guardar legenda e ficha (.zip)</button><button class="btn" id="osPrepCopy">Copiar dados</button></div>`+
-    `<div class="bar"><a class="btn" href="${UP_APP}" target="_blank" rel="noopener" title="Aplicação gratuita do OpenSubtitles para Windows e Linux">OpenSubtitles Uploader</a><a class="btn" href="${UP_SITE}" target="_blank" rel="noopener">Abrir o OpenSubtitles.org</a></div>`+
-    `<p class="hint" id="osPrepInfo">Recomendado: na aplicação OpenSubtitles Uploader, arraste o vídeo e a legenda; a aplicação identifica o episódio e regista a impressão digital do vídeo. No site, entre na sua conta e use a opção de envio. As legendas passam para o OpenSubtitles.com cerca de 3 horas depois.</p>`;
+    `<label class="hint uplc" for="osPrepCom">Comentar (texto sugerido; pode alterar):</label><textarea id="osPrepCom" rows="3"></textarea>`+
+    `<div class="bar" style="margin-top:8px"><a class="btn${d.blocked?"":" primary"}" id="osPrepForm" href="${esc(d.form)}" target="_blank" rel="noopener">Abrir o formulário de envio</a><button class="btn" id="osPrepCopy">Copiar dados</button><button class="btn" id="osPrepSave">Guardar legenda e ficha (.zip)</button></div>`+
+    `<p class="hint" id="osPrepInfo">${d.blocked?"Pelas regras do OpenSubtitles, esta legenda não deve ser enviada. ":""}O formulário abre já com o ${d.imdbN?"ID do IMDb e o ":""}idioma; preencha os restantes campos com os dados acima, escolha o ficheiro .srt e carregue em «Enviar» (é preciso ter sessão iniciada no opensubtitles.org). Em alternativa, carregue em «Copiar dados», cole numa conversa com o Claude e peça-lhe que preencha o formulário.</p>`;
   const ta=$("#osPrepCom");ta.value=UP.com!=null?UP.com:d.com;ta.oninput=()=>{UP.com=ta.value;};}
 function upText(){const d=upCollect(),ta=$("#osPrepCom"),com=ta&&!$("#osPrep").hidden?ta.value:(UP.com!=null?UP.com:d.com);
   return [`Envio para o OpenSubtitles — dados preparados pelo Legendário em ${new Date().toLocaleDateString("pt-PT")}`,"",...upRows(d,false).map(([k,v])=>`${k}: ${v}`),
-    "","Comentário:",com||"—","","Como enviar:",`- OpenSubtitles Uploader (recomendado): ${UP_APP}`,"  Arraste o vídeo e a legenda, confirme os dados e envie.",
-    `- Site: ${UP_SITE} (entre na sua conta e use a opção de envio).`,...(d.W.length?["","Avisos:",...d.W.map(w=>"- "+w.t)]:[])].join("\r\n")+"\r\n";}
+    `Comentar: ${com||"—"}`,"","Formulário de envio (opensubtitles.org; é preciso ter sessão iniciada):",d.form,
+    ...(d.W.length?["","Avisos:",...d.W.map(w=>"- "+w.t)]:[])].join("\r\n")+"\r\n";}
 async function upSave(){if(isSample||!cues.length){toast("Abra ou crie a sua legenda primeiro.");return;}
   const d=upCollect(),info=$("#osPrepInfo"),zipName=upSafe(d.base)+".envio-opensubtitles.zip",say=t=>{if(info)info.textContent=t;};
   const dl=await cap("downloads");if(!dl||!window.JSZip){say("Guardar não está disponível aqui. Use «Copiar dados» e, em «Guardar legenda», «Copiar conteúdo».");return;}
   try{const zip=new JSZip();zip.file(upSafe(d.subName),"﻿"+build("srt"));zip.file(upSafe(d.base)+".envio-opensubtitles.txt","﻿"+upText());
     const data=await zip.generateAsync({type:"uint8array"});await dl.save({filename:zipName,data});
-    say(`Guardado: ${zipName}, com a legenda (${d.subName}) e a ficha de envio. Extraia-os para a pasta do vídeo e envie a legenda com a aplicação OpenSubtitles Uploader ou no site.`);}
+    say(`Guardado: ${zipName}, com a legenda (${d.subName}) e a ficha de envio. Extraia-os e, no formulário do opensubtitles.org, escolha o ficheiro da legenda.`);}
   catch(e){say(e&&e.code==="declined"?"Guardar cancelado.":"Não foi possível guardar ("+((e&&e.code)||"erro")+"). Use «Copiar dados».");}}
 async function upCopy(){if(await copyText(upText())){toast("Dados copiados.");return;}
   const el=$("#osPrep .upl");if(!el)return;const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selecionado. Prima Ctrl+C.");}
 async function osPrep(){upRender();if(isSample||!cues.length)return;const f=VS.file;if(!f)return;
-  if(VS.osHashP&&!VS.osHash){try{VS.osHash=(await osTimeout(VS.osHashP,5000))||"";}catch(e){}if(VS.file===f)upRender();}
   /* identifica o episódio ou o filme no OpenSubtitles (só pesquisa; não gasta downloads) */
   let job=null;
   if(OSUB.file===f&&OSUB.st==="searching"&&OSUB.p)job=OSUB.p;

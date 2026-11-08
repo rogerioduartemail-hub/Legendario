@@ -1,13 +1,13 @@
 # Legendário — instruções para o Claude
 
-Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-08 (versão 18 publicada).
+Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-08 (versão 19 publicada).
 
 ## 1. O que é
 
 - Aplicação web **pessoal** do Rogério (sem fins comerciais): leitor de vídeo com legendas ao estilo VLC/PotPlayer, ferramentas do Subtitle Edit e tradução automática para **português de Portugal (PT-PT, AO90)**.
 - Uma só página HTML (`site/legendario.html`, cerca de 2210 linhas) com ficheiros de apoio (`site/asr/`, `site/dic/`, `site/ff/`), publicada como artifact do Claude:
   - **Página:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6
-  - **Versão atual:** 18 (id 1794149547-d434, etiqueta «Preparar envio p/ OpenSubtitles»).
+  - **Versão atual:** 19 (id 1794164664-4e62, etiqueta «Envio: regras do OpenSubtitles»).
 - O vídeo é processado no navegador e não sai do computador. Saem da página apenas: o texto das legendas (para o DeepL ou o Claude) e a impressão digital e o nome do ficheiro de vídeo (para o OpenSubtitles).
 
 ## 2. Regras obrigatórias
@@ -126,7 +126,7 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 | Correções propostas | `renderSugg`: lista comum do corretor, do DeepL e do Claude |
 | Corretor PT-PT | `spStart`, `spNext`, `fixCommon`, `ptFinalFix`: Hunspell AO90, revisão palavra a palavra como no Subtitle Edit |
 | Guardar | `renderPreview`; guardar entrega sempre um .zip (a janela do artifact não guarda .srt diretamente) |
-| Preparar envio para o OpenSubtitles | `osPrep`, `upCollect`, `upRows`, `upRender`, `upText`, `upSave`, `upCopy`: ver secção 7 |
+| Preparar envio para o OpenSubtitles | `osPrep`, `upCollect`, `upRows`, `upRender`, `upText`, `upSave`, `upCopy`, `fpsForm`, `upRel`: ver secção 7 |
 | Arranque | `loadSample()`, `renderAll()`, `osCheck()` |
 
 ## 6. Fluxo «Legendar em PT-PT» (`autoPT`)
@@ -186,15 +186,23 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - `osCheck` (no arranque) deteta se o conector está ligado e autorizado.
 - `osItem` normaliza as duas formas de resposta (conector e API) e guarda também `imdb`, `pimdb` (série) e `upl` (quem enviou).
 
-**Envio de legendas (v18, separador Guardar, botão «Preparar envio p/ OpenSubtitles»)**
-- O conector não envia legendas. O envio é feito pelo Rogério, com a conta dele: aplicação OpenSubtitles Uploader (recomendada; regista a impressão digital do vídeo) ou opensubtitles.org. As legendas entram primeiro no .org e passam para o .com de 3 em 3 horas.
-- `osPrep` mostra uma ficha com:
-  - título, IMDb do episódio e da série (da lista do OpenSubtitles; se ainda não houver pesquisa para o vídeo, faz uma, que não gasta downloads);
-  - língua (pelo texto ou, se não der, pela etiqueta da faixa incorporada), versão (nome do vídeo), nome do ficheiro `<vídeo>.<pt|pt-BR|en>.srt`;
-  - FPS, impressão digital, tamanho, número de linhas, legenda para surdos (heurística `hiGuess`);
-  - tradução (motores em `trBy`; DeepL → «machine translated», Claude → «AI translated») e origem (`subOrigin`, `OSUB.usedItem`, `subSrcName`);
-  - comentário sugerido, editável, e avisos: falta o vídeo, problemas do separador Verificar, linhas por traduzir, língua não identificada, legenda do OpenSubtitles sem alterações ou só com alterações de texto.
-- «Guardar legenda e ficha (.zip)» entrega `<vídeo>.envio-opensubtitles.zip` com a legenda (.srt, UTF-8 com BOM) e a ficha (.txt). «Copiar dados» copia a ficha.
+**Envio de legendas (separador Guardar, botão «Preparar envio p/ OpenSubtitles»; v18, corrigido na v19)**
+- **Regra do OpenSubtitles (verificada no formulário a 2026-11-08):** não aceita legendas traduzidas automaticamente ou por IA em português (`por`), português do Brasil (`pob`), inglês (`eng`), neerlandês (`dut`) e polaco (`pol`). O formulário mostra «Machine translated (AI) subtitles are not accepted for …». Para espanhol, francês, alemão, italiano, russo e português de Moçambique (`pom`) há uma caixa «tradutor automático». No Legendário, `UP_NOAI` marca estas línguas e o painel mostra um aviso a vermelho («não deve ser enviada»).
+- O conector não envia legendas. O envio é feito pelo Rogério, com a conta dele, no formulário do opensubtitles.org. A sessão inicia-se com reCAPTCHA; o Rogério entra sempre por si. As legendas passam do .org para o .com de 3 em 3 horas.
+- A aplicação OpenSubtitles Uploader usa a interface antiga do .org, que desde janeiro de 2024 só funciona com conta VIP. Por isso deixou de ser recomendada. A conta é a mesma no .org e no .com.
+- **Formulário** `https://www.opensubtitles.org/pt/upload` (POST multipart, `action=uploadTitles`):
+  - campos `sublanguageid` (`por` = «Português (pt)»), `IDMovieImdb` (só algarismos, ID do **episódio**), `MovieFPS` (23.976, 23.980, 24.000, 25.000, 29.970, 30.000, 50.000, 59.940, 60.000);
+  - `MovieReleaseName` (o valor inicial é um exemplo que tem de ser apagado), `MovieAka`, `SubAutorComment`, `SubTranslator`;
+  - caixas `HearingImpaired`, `HighDefinition`, `ForeignPartsOnly`; ficheiro `subs[]`.
+  - Pelo endereço só se pré-preenchem o IMDb e a língua: `/pt/upload/idmovieimdb-<n>/sublanguageid-<código>`. O resto não é aceite pelo endereço.
+- **Painel (`osPrep`), pela ordem do formulário:** Título; Idioma (rótulo do formulário); ID no IMDB (episódio e série, da lista do OpenSubtitles; se ainda não houver pesquisa para o vídeo, faz uma, que não gasta downloads); FPS no formato da lista (`fpsForm`); Nome Original sem marcas de sites como «[EZTVx.to]» (`upRel`); Caixas a marcar (alta definição a partir de 720 linhas, surdos por `hiGuess`, tradutor automático só nas línguas onde é aceite); Ficheiro da legenda `<vídeo>.<pt|pt-BR|en>.srt`; Tradução (motores em `trBy`); Origem.
+- Seguem-se o campo «Comentar» (sugestão editável) e os avisos: tradução automática ou transcrição por IA numa língua não aceite, falta o vídeo, problemas do separador Verificar, linhas por traduzir, língua não identificada, legenda do OpenSubtitles sem alterações ou só com alterações de texto.
+- **Botões:** «Abrir o formulário de envio» (com IMDb e língua no endereço), «Copiar dados» (ficha em texto) e «Guardar legenda e ficha (.zip)» (`<vídeo>.envio-opensubtitles.zip`: legenda .srt em UTF-8 com BOM e ficha .txt).
+- **Envio feito pelo Claude, se o Rogério pedir:**
+  1. O Rogério cola a ficha («Copiar dados») na conversa.
+  2. O Claude abre o formulário no navegador da aplicação (o site opensubtitles.org tem de estar autorizado) e preenche os campos.
+  3. O Rogério escolhe o ficheiro .srt.
+  4. O Claude só carrega em «Enviar» depois da confirmação do Rogério e nunca para legendas abrangidas pela regra acima.
 
 **Problemas conhecidos do servidor oficial**
 - Ano nulo: pesquisas de episódios recentes falham com `Error: Invalid parameters: …year: Expected number, received null`, por exemplo Chicago Fire T14. O erro foi comunicado em https://github.com/opensubtitles/mcp.opensubtitles.com/issues/4 (2026-11-08); o texto está em `docs/`. Quando for corrigido, a página funciona sem alterações.
@@ -233,6 +241,7 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - v16: descodificação de som em tempo real (AC3, E-AC3, DTS, TrueHD, MP2, WMA).
 - v17: OpenSubtitles pelo conector (pesquisa, lista, «Usar», modo automático, «Anular»).
 - v18: «Preparar envio p/ OpenSubtitles» (ficha com os dados do formulário e .zip com a legenda e a ficha).
+- v19: regras do OpenSubtitles no envio: aviso quando a legenda foi traduzida automaticamente ou por IA numa língua em que não é aceite; ficha pela ordem do formulário do opensubtitles.org; botão que abre o formulário com o IMDb e a língua; deixa de recomendar a aplicação OpenSubtitles Uploader (exige VIP).
 
 ## 11. Pendentes
 

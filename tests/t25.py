@@ -1,4 +1,4 @@
-"""v18: «Preparar envio p/ OpenSubtitles» (separador Guardar).
+"""v18/v19: «Preparar envio p/ OpenSubtitles» (separador Guardar).
 Reaproveita o window.claude simulado e os dados do t24 (OpenSubtitles na forma real do servidor).
 Acrescenta: capacidade «downloads» que guarda o .zip em window.__saved, área de transferência autorizada
 e um DeepL simulado que devolve frases em português de Portugal (para a deteção da língua funcionar).
@@ -82,15 +82,19 @@ def P2(p):
     print("  VS.video / dur:", pg.evaluate("({v:__d.VS.video,dur:__d.VS.dur,hash:__d.VS.osHash})"), "| motores:", pg.evaluate("__d.trBy"))
     d = prep(pg); show(d)
     L = dict(x.split(": ", 1) for x in d["linhas"])
+    form = pg.evaluate("document.querySelector('#osPrepForm')?.href||''")
+    badw = pg.evaluate("[...document.querySelectorAll('#osPrep .uplw li.bad')].map(l=>l.textContent)")
     chk = {"título": L.get("Título") == "Chicago Fire — T13 E05",
-           "imdb": L.get("IMDb") == "tt0000001 (série: tt0000002)",
-           "língua": L.get("Língua", "").startswith("Português (Portugal)"),
-           "versão": L.get("Versão (release)") == "Chicago.Fire.S13E05.720p.HEVC.x265-MeGusta",
+           "imdb": L.get("ID no IMDB") == "1 (episódio) · série: 2",
+           "idioma": L.get("Idioma", "").startswith("Português (Portugal) — escolha «Português (pt)»"),
+           "nome original": L.get("Nome Original") == "Chicago.Fire.S13E05.720p.HEVC.x265-MeGusta",
            "ficheiro": L.get("Ficheiro da legenda") == "Chicago.Fire.S13E05.720p.HEVC.x265-MeGusta.pt.srt",
-           "fps": L.get("FPS", "—") != "—",
-           "hash": bool(re.fullmatch(r"[0-9a-f]{16}", L.get("Impressão digital (hash)", ""))),
-           "tradução": L.get("Tradução", "").startswith("Automática (DeepL) — marque «machine translated»"),
+           "fps": L.get("FPS", "").startswith("10 (não existe na lista"),
+           "caixas": L.get("Caixas a marcar") == "nenhuma",
+           "tradução": L.get("Tradução", "").startswith("Automática (DeepL) — o OpenSubtitles não a aceita em português de Portugal"),
+           "aviso IA": bool(badw) and "não aceita legendas traduzidas automaticamente ou por IA em português de Portugal" in badw[0],
            "origem": L.get("Origem") == "legenda em inglês incorporada no vídeo",
+           "formulário": form == "https://www.opensubtitles.org/pt/upload/idmovieimdb-1/sublanguageid-por",
            "comentário": d["comentario"].startswith("Tradução automática (DeepL) para português de Portugal (AO90) a partir da legenda em inglês incorporada no vídeo.")}
     print("  verificações:", chk)
     pg.click("#osPrepSave"); name, files = saved_zip(pg)
@@ -126,7 +130,7 @@ def P4(p):
     pg.set_input_files("#fSub", S + "test/ptpt.srt"); time.sleep(1.0)
     d = prep(pg); show(d)
     L = dict(x.split(": ", 1) for x in d["linhas"])
-    print("  ok:", any("Abra também o vídeo" in a for a in d["avisos"]), L.get("Versão (release)") == "—", L.get("Origem") == "ficheiro «ptpt.srt»",
+    print("  ok:", any("Abra também o vídeo" in a for a in d["avisos"]), L.get("Nome Original") == "—", L.get("Origem") == "ficheiro «ptpt.srt»",
           L.get("Tradução") == "Não (legenda original)", "| erros:", errs[:3]); b.close()
 
 
@@ -140,7 +144,7 @@ def P6(p):
     print("  antes:", pg.evaluate("({st:__d.OSUB.st,pedidos:__osLog.length,origem:__d.subOrigin})"))
     d = prep(pg); show(d)
     L = dict(x.split(": ", 1) for x in d["linhas"])
-    print("  ok:", L.get("IMDb") == "tt0000001 (série: tt0000002)", L.get("Língua", "").startswith("Inglês"), L.get("Tradução") == "Não (legenda original)",
+    print("  ok:", L.get("ID no IMDB") == "1 (episódio) · série: 2", L.get("Idioma", "").startswith("Inglês"), L.get("Tradução") == "Não (legenda original)",
           "| pedidos:", pg.evaluate("__osLog.length"), "| erros:", errs[:3]); b.close()
 
 

@@ -48,7 +48,7 @@ Os dados de ensaio são procurados em `tests/media/`. Para usar outra pasta, def
 | `t23.py` | v16: DTS, TrueHD, MP2, WMA (tempo real) e AAC (direto) | `media/real/codecs/` ✘ |
 | `t24.py` | v17: OpenSubtitles (pesquisa por impressão digital e nome, lista, «Usar», modo automático, «Anular», falhas) com respostas na forma real do servidor | `media/os_test/` e `media/real/ep1`, `ep4` ✘ |
 | `t24s.py` | Capturas de ecrã do painel do OpenSubtitles (largo e telemóvel); usa o `t24.py` | como o `t24.py` ✘ |
-| `t25.py` | v18: «Preparar envio p/ OpenSubtitles»: ficha (título, IMDb, língua, versão, FPS, impressão digital, tradução, origem, avisos), identificação a pedido, .zip com a legenda e a ficha, «Copiar dados». Cenários P1 (sem legenda) e P4 (só legenda) correm só com `media/test/` | `media/test/` ✔ (P1, P4); como o `t24.py` ✘ (P2, P3, P6) |
+| `t25.py` | v18–v19: «Preparar envio p/ OpenSubtitles»: ficha pela ordem do formulário (idioma, IMDb, FPS, nome da versão, caixas, tradução, origem, avisos, incluindo a regra do OpenSubtitles sobre traduções automáticas), identificação a pedido, .zip com a legenda e a ficha, «Copiar dados». Cenários P1 (sem legenda) e P4 (só legenda) correm só com `media/test/` | `media/test/` ✔ (P1, P4); como o `t24.py` ✘ (P2, P3, P6) |
 
 Legenda da última coluna:
 - ✔ dados incluídos no repositório;
