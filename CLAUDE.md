@@ -7,7 +7,7 @@ Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-0
 - Aplicação web **pessoal** do Rogério (sem fins comerciais): leitor de vídeo com legendas ao estilo VLC/PotPlayer, ferramentas do Subtitle Edit e tradução automática para **português de Portugal (PT-PT, AO90)**.
 - Uma só página HTML (`site/legendario.html`, cerca de 2210 linhas) com ficheiros de apoio (`site/asr/`, `site/dic/`, `site/ff/`), publicada como artifact do Claude:
   - **Página:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6
-  - **Versão atual:** 18 (etiqueta «Preparar envio p/ OpenSubtitles»).
+  - **Versão atual:** 18 (id 1794149547-d434, etiqueta «Preparar envio p/ OpenSubtitles»).
 - O vídeo é processado no navegador e não sai do computador. Saem da página apenas: o texto das legendas (para o DeepL ou o Claude) e a impressão digital e o nome do ficheiro de vídeo (para o OpenSubtitles).
 
 ## 2. Regras obrigatórias
