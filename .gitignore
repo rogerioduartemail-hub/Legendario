@@ -1,0 +1,18 @@
+# Página de testes gerada por tests/mktest.py
+site/test.html
+
+# Dados de ensaio grandes (não versionados; ver tests/README.md)
+tests/media/real
+tests/media/os_test
+
+# Capturas de ecrã geradas pelos testes
+*.png
+
+# Python / Node
+__pycache__/
+*.pyc
+node_modules/
+
+# Áudio intermédio
+*.pcm
+*.f32

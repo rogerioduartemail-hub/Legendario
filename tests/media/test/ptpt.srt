@@ -1,0 +1,159 @@
+1
+00:00:01,000 --> 00:00:03,000
+Estou a trabalhar no hospital desde ontem.
+
+2
+00:00:04,000 --> 00:00:06,000
+Tu sabes que não é isso que ele quer, pois não?
+
+3
+00:00:07,000 --> 00:00:09,000
+Vamos apanhar o autocarro para a esquadra.
+
+4
+00:00:10,000 --> 00:00:12,000
+Ela está a falar com o miúdo da equipa.
+
+5
+00:00:13,000 --> 00:00:15,000
+O que é que se passa com o teu telemóvel?
+
+6
+00:00:16,000 --> 00:00:18,000
+Não tenho tempo para isso, estou a fazer o jantar.
+
+7
+00:00:19,000 --> 00:00:21,000
+Foi muito difícil, mas já passou.
+
+8
+00:00:22,000 --> 00:00:24,000
+Estás a ouvir o que eu estou a dizer?
+
+9
+00:00:25,000 --> 00:00:27,000
+Há uma rapariga à porta, quer falar contigo.
+
+10
+00:00:28,000 --> 00:00:30,000
+Também não gosto do que aconteceu com os outros.
+
+11
+00:00:31,000 --> 00:00:33,000
+Estou a trabalhar no hospital desde ontem.
+
+12
+00:00:34,000 --> 00:00:36,000
+Tu sabes que não é isso que ele quer, pois não?
+
+13
+00:00:37,000 --> 00:00:39,000
+Vamos apanhar o autocarro para a esquadra.
+
+14
+00:00:40,000 --> 00:00:42,000
+Ela está a falar com o miúdo da equipa.
+
+15
+00:00:43,000 --> 00:00:45,000
+O que é que se passa com o teu telemóvel?
+
+16
+00:00:46,000 --> 00:00:48,000
+Não tenho tempo para isso, estou a fazer o jantar.
+
+17
+00:00:49,000 --> 00:00:51,000
+Foi muito difícil, mas já passou.
+
+18
+00:00:52,000 --> 00:00:54,000
+Estás a ouvir o que eu estou a dizer?
+
+19
+00:00:55,000 --> 00:00:57,000
+Há uma rapariga à porta, quer falar contigo.
+
+20
+00:00:58,000 --> 00:01:00,000
+Também não gosto do que aconteceu com os outros.
+
+21
+00:01:01,000 --> 00:01:03,000
+Estou a trabalhar no hospital desde ontem.
+
+22
+00:01:04,000 --> 00:01:06,000
+Tu sabes que não é isso que ele quer, pois não?
+
+23
+00:01:07,000 --> 00:01:09,000
+Vamos apanhar o autocarro para a esquadra.
+
+24
+00:01:10,000 --> 00:01:12,000
+Ela está a falar com o miúdo da equipa.
+
+25
+00:01:13,000 --> 00:01:15,000
+O que é que se passa com o teu telemóvel?
+
+26
+00:01:16,000 --> 00:01:18,000
+Não tenho tempo para isso, estou a fazer o jantar.
+
+27
+00:01:19,000 --> 00:01:21,000
+Foi muito difícil, mas já passou.
+
+28
+00:01:22,000 --> 00:01:24,000
+Estás a ouvir o que eu estou a dizer?
+
+29
+00:01:25,000 --> 00:01:27,000
+Há uma rapariga à porta, quer falar contigo.
+
+30
+00:01:28,000 --> 00:01:30,000
+Também não gosto do que aconteceu com os outros.
+
+31
+00:01:31,000 --> 00:01:33,000
+Estou a trabalhar no hospital desde ontem.
+
+32
+00:01:34,000 --> 00:01:36,000
+Tu sabes que não é isso que ele quer, pois não?
+
+33
+00:01:37,000 --> 00:01:39,000
+Vamos apanhar o autocarro para a esquadra.
+
+34
+00:01:40,000 --> 00:01:42,000
+Ela está a falar com o miúdo da equipa.
+
+35
+00:01:43,000 --> 00:01:45,000
+O que é que se passa com o teu telemóvel?
+
+36
+00:01:46,000 --> 00:01:48,000
+Não tenho tempo para isso, estou a fazer o jantar.
+
+37
+00:01:49,000 --> 00:01:51,000
+Foi muito difícil, mas já passou.
+
+38
+00:01:52,000 --> 00:01:54,000
+Estás a ouvir o que eu estou a dizer?
+
+39
+00:01:55,000 --> 00:01:57,000
+Há uma rapariga à porta, quer falar contigo.
+
+40
+00:01:58,000 --> 00:02:00,000
+Também não gosto do que aconteceu com os outros.
