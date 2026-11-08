@@ -4,6 +4,7 @@ Leitor de vídeo com legendas, tradução automática para português de Portuga
 
 - **Abrir o Legendário:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6 (versão 18).
 - **Repositório:** privado. Guarda o código da página, os testes e o resumo técnico do projeto.
+- **Página Notion do projeto:** https://app.notion.com/p/4124d6df0365815b8c14c3388697e13d (resumo, estado e pendentes).
 
 ## Retomar o trabalho numa conversa futura com o Claude
 

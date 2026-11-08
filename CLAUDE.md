@@ -18,6 +18,9 @@ Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-0
   - Nunca passar `username`, `password` ou `user_api_key` às ferramentas do OpenSubtitles (aceitam-nos, mas não se usam).
   - Inícios de sessão (GitHub, OpenSubtitles, etc.) são sempre feitos pelo Rogério, no navegador.
 - **Repositório:** é privado; não o tornar público nem copiar o conteúdo para sítios públicos.
+- **Manter tudo atualizado (pedido do Rogério, 2026-11-08):** depois de cada alteração ao Legendário, atualizar sempre:
+  1. este repositório no GitHub (commit e push);
+  2. a página Notion «Legendário» (https://app.notion.com/p/4124d6df0365815b8c14c3388697e13d), que é um rascunho privado. Atualizar o estado atual (versão e data), «O que faz», o histórico de versões e os pendentes, com o mesmo estilo da página.
 
 ## 3. Estrutura do repositório
 
@@ -58,6 +61,7 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
      - Omitir `capabilities` e `contract` para os manter.
      - Os ficheiros de apoio já publicados mantêm-se. Só se enviam em `files` os que mudarem (por exemplo `{"asr/asr.js": "site/asr/asr.js"}`).
   4. Gravar no repositório (commit e push) com a mesma descrição.
+  5. Atualizar a página Notion «Legendário» (secção 2).
 
 ## 5. Arquitetura da página
 
