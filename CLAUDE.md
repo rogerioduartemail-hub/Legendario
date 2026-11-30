@@ -1,12 +1,13 @@
 # Legendário — instruções para o Claude
 
-Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-30 (versão 19 publicada; repositório preparado para ser público, com licença MIT).
+Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-30 (versão 19 publicada; repositório público, com licença MIT).
 
 ## 1. O que é
 
 - Aplicação web **pessoal** do Rogério (sem fins comerciais): leitor de vídeo com legendas ao estilo VLC/PotPlayer, ferramentas do Subtitle Edit e tradução automática para **português de Portugal (PT-PT, AO90)**.
 - Uma só página HTML (`site/legendario.html`, cerca de 2210 linhas) com ficheiros de apoio (`site/asr/`, `site/dic/`, `site/ff/`), publicada como artifact do Claude:
   - **Página:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6
+  - **Código:** repositório público https://github.com/rogerioduartemail-hub/Legendario (licença MIT).
   - **Versão atual:** 19 (id 1794164664-4e62, etiqueta «Envio: regras do OpenSubtitles»).
 - O vídeo é processado no navegador e não sai do computador. Saem da página apenas: o texto das legendas (para o DeepL ou o Claude) e a impressão digital e o nome do ficheiro de vídeo (para o OpenSubtitles).
 
@@ -249,11 +250,11 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - v17: OpenSubtitles pelo conector (pesquisa, lista, «Usar», modo automático, «Anular»).
 - v18: «Preparar envio p/ OpenSubtitles» (ficha com os dados do formulário e .zip com a legenda e a ficha).
 - v19: regras do OpenSubtitles no envio: aviso quando a legenda foi traduzida automaticamente ou por IA numa língua em que não é aceite; ficha pela ordem do formulário do opensubtitles.org; botão que abre o formulário com o IMDb e a língua; deixa de recomendar a aplicação OpenSubtitles Uploader (exige VIP).
-- 2026-11-30 (sem nova versão da página): repositório preparado para ser público, com licença MIT, `THIRD_PARTY_NOTICES.md`, `licenses/` e README público. A verificação de chaves e tokens em todo o histórico não encontrou ocorrências.
+- 2026-11-30 (sem nova versão da página): repositório tornado público, com licença MIT, `THIRD_PARTY_NOTICES.md`, `licenses/`, README público, descrição e tópicos. A verificação de chaves e tokens em todo o histórico não encontrou ocorrências.
 
 ## 11. Pendentes
 
-- Tornar o repositório público no GitHub (Settings › General › Danger Zone › Change visibility), depois de aceitar o pull request «Preparar publicação». Acrescentar uma descrição e tópicos ao repositório (por exemplo `subtitles`, `pt-pt`, `whisper`, `ffmpeg-wasm`).
+- Propor ao OpenSubtitles a correção do erro n.º 4, com um pull request no repositório `opensubtitles/mcp.opensubtitles.com` (contribuição para projetos de outras pessoas, no plano do Rogério para 2028).
 - Acompanhar a issue n.º 4 do OpenSubtitles. Quando estiver resolvida, confirmar a pesquisa de episódios recentes (por exemplo Chicago Fire S14E01).
 - Se o OpenSubtitles retirar o `/json`, mudar o URL do conector para `/mcp`.
 - Avaliar a passagem do contract 0.2.90 para a versão mais recente, com os testes.
