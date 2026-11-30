@@ -1,6 +1,6 @@
 # Legendário — instruções para o Claude
 
-Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-08 (versão 19 publicada).
+Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-30 (versão 19 publicada; repositório preparado para ser público, com licença MIT).
 
 ## 1. O que é
 
@@ -17,7 +17,11 @@ Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-0
   - A chave do OpenSubtitles existe apenas no conector do claude.ai (cabeçalho `Api-Key`).
   - Nunca passar `username`, `password` ou `user_api_key` às ferramentas do OpenSubtitles (aceitam-nos, mas não se usam).
   - Inícios de sessão (GitHub, OpenSubtitles, etc.) são sempre feitos pelo Rogério, no navegador.
-- **Repositório:** é privado; não o tornar público nem copiar o conteúdo para sítios públicos.
+- **Repositório:** público, com licença MIT (decisão do Rogério de 2026-11-30). Tudo o que se grava aqui fica visível para qualquer pessoa:
+  - nunca gravar credenciais, dados pessoais, nem vídeos ou legendas protegidos por direitos de autor;
+  - antes de cada commit, confirmar que o que se vai gravar não contém chaves nem tokens;
+  - ao acrescentar um componente de terceiros, registá-lo em `THIRD_PARTY_NOTICES.md`, com a versão, a licença e a origem;
+  - fazer os commits com o Rogério como autor (`Rogério Duarte <334179255+rogerioduartemail-hub@users.noreply.github.com>`) e o Claude como coautor, para que contem na atividade dele no GitHub.
 - **Manter tudo atualizado (pedido do Rogério, 2026-11-08):** depois de cada alteração ao Legendário, atualizar sempre:
   1. este repositório no GitHub (commit e push);
   2. a página Notion «Legendário» (https://app.notion.com/p/4124d6df0365815b8c14c3388697e13d), que é um rascunho privado. Atualizar o estado atual (versão e data), «O que faz», o histórico de versões e os pendentes, com o mesmo estilo da página.
@@ -36,6 +40,9 @@ tests/                 testes automáticos (Playwright + Python); ver tests/READ
 tests/media/test/      dados de ensaio pequenos (versionados)
 tools/                 scripts auxiliares usados no desenvolvimento; ver tools/README.md
 docs/                  relatório de erro enviado ao OpenSubtitles (issue n.º 4)
+LICENSE                licença MIT do código próprio
+THIRD_PARTY_NOTICES.md componentes de terceiros: versões, licenças, origem e alterações
+licenses/              textos das licenças GPL-2.0, LGPL-2.1 e MPL-1.1 (componentes de terceiros)
 ```
 
 Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de ficheiro web e tamanho máximo por ficheiro):
@@ -242,9 +249,11 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - v17: OpenSubtitles pelo conector (pesquisa, lista, «Usar», modo automático, «Anular»).
 - v18: «Preparar envio p/ OpenSubtitles» (ficha com os dados do formulário e .zip com a legenda e a ficha).
 - v19: regras do OpenSubtitles no envio: aviso quando a legenda foi traduzida automaticamente ou por IA numa língua em que não é aceite; ficha pela ordem do formulário do opensubtitles.org; botão que abre o formulário com o IMDb e a língua; deixa de recomendar a aplicação OpenSubtitles Uploader (exige VIP).
+- 2026-11-30 (sem nova versão da página): repositório preparado para ser público, com licença MIT, `THIRD_PARTY_NOTICES.md`, `licenses/` e README público. A verificação de chaves e tokens em todo o histórico não encontrou ocorrências.
 
 ## 11. Pendentes
 
+- Tornar o repositório público no GitHub (Settings › General › Danger Zone › Change visibility), depois de aceitar o pull request «Preparar publicação». Acrescentar uma descrição e tópicos ao repositório (por exemplo `subtitles`, `pt-pt`, `whisper`, `ffmpeg-wasm`).
 - Acompanhar a issue n.º 4 do OpenSubtitles. Quando estiver resolvida, confirmar a pesquisa de episódios recentes (por exemplo Chicago Fire S14E01).
 - Se o OpenSubtitles retirar o `/json`, mudar o URL do conector para `/mcp`.
 - Avaliar a passagem do contract 0.2.90 para a versão mais recente, com os testes.

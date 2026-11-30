@@ -1,3 +1,11 @@
+# Credenciais e ficheiros pessoais (nunca enviar; o repositório é público)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
 # Página de testes gerada por tests/mktest.py
 site/test.html
 
