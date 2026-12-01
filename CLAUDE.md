@@ -1,6 +1,6 @@
 # Legendário — instruções para o Claude
 
-Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-30 (versão 20 publicada, adaptada ao servidor OpenSubtitles 2.0; repositório público, com licença MIT).
+Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-12-01 (versão 20 publicada, adaptada ao servidor OpenSubtitles 2.0 e confirmada em uso real; repositório público, com licença MIT).
 
 ## 1. O que é
 
@@ -167,9 +167,10 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 
 **Configuração no claude.ai**
 - Conector personalizado chamado `OpenSubtitles`, sem início de sessão OAuth.
-- URL: `https://mcp.opensubtitles.com/mcp`. Os endereços antigos `/json` e `/message` ainda funcionam (respondem com os cabeçalhos `Deprecation` e `Sunset`), mas deixam de existir a 2027-03-01.
+- URL: o conector do Rogério usa `https://mcp.opensubtitles.com/json`, que no servidor 2.0 é um alias de `/mcp`, com as mesmas ferramentas (responde com os cabeçalhos `Deprecation` e `Sunset`). Os endereços `/json` e `/message` deixam de existir a 2027-03-01: até lá, o conector tem de passar a `https://mcp.opensubtitles.com/mcp`.
+- O claude.ai não permite editar o endereço de um conector: o menu só tem «Atualizar lista de ferramentas», «Desvincular» e «Excluir». Para mudar o endereço, é preciso «Excluir» o conector e adicioná-lo de novo, com o nome exatamente «OpenSubtitles», sem início de sessão e com o cabeçalho `Api-Key`. A chave está em opensubtitles.com › Consumers e é introduzida pelo Rogério.
 - Cabeçalho `Api-Key`: chave da conta do Rogério, guardada só no conector.
-- Opcional: cabeçalhos `X-OpenSubtitles-Username` e `X-OpenSubtitles-Password` (ou `X-OpenSubtitles-Token`), configurados pelo Rogério no conector e nunca na conversa. Sem eles, os downloads feitos só com a chave contam como anónimos (quota menor); com eles, contam na quota da conta.
+- Opcional, não usado: cabeçalhos `X-OpenSubtitles-Username` e `X-OpenSubtitles-Password` (ou `X-OpenSubtitles-Token`). Sem eles, os downloads feitos só com a chave contam como anónimos (quota menor); com eles, contam na quota da conta. No claude.ai, os cabeçalhos só se definem ao criar o conector, e os nomes personalizados precisam de aprovação da Anthropic. Por isso, o conector do Rogério usa só a chave.
 - Sem chave nem início de sessão, a pesquisa funciona, mas o download é recusado (código `needs_login` na página).
 
 **Ferramentas usadas**
@@ -273,12 +274,11 @@ O conector também oferece `get_subtitle_details`, `search_features`, `list_lang
 - v18: «Preparar envio p/ OpenSubtitles» (ficha com os dados do formulário e .zip com a legenda e a ficha).
 - v19: regras do OpenSubtitles no envio: aviso quando a legenda foi traduzida automaticamente ou por IA numa língua em que não é aceite; ficha pela ordem do formulário do opensubtitles.org; botão que abre o formulário com o IMDb e a língua; deixa de recomendar a aplicação OpenSubtitles Uploader (exige VIP).
 - 2026-11-30 (sem nova versão da página): repositório tornado público, com licença MIT, `THIRD_PARTY_NOTICES.md`, `licenses/`, README público, descrição e tópicos. A verificação de chaves e tokens em todo o histórico não encontrou ocorrências.
-- v20 (2026-11-30): adaptação ao servidor OpenSubtitles 2.0, que desde 2026-11-22 recusava os pedidos da v19 (idiomas em texto) e devolve os resultados noutra forma: idiomas em lista, `per_page` 50, leitura de `results`/`feature` e da nova resposta do download (`content`, `quota`), erros `isError` com mensagens em PT-PT (`needs_login`, `bad_login`, `rate_limited`, etc.). Testes t24/t25 com o servidor 2.0 simulado; pedidos e respostas validados com os esquemas do próprio servidor.
+- v20 (2026-11-30): adaptação ao servidor OpenSubtitles 2.0, que desde 2026-11-22 recusava os pedidos da v19 (idiomas em texto) e devolve os resultados noutra forma: idiomas em lista, `per_page` 50, leitura de `results`/`feature` e da nova resposta do download (`content`, `quota`), erros `isError` com mensagens em PT-PT (`needs_login`, `bad_login`, `rate_limited`, etc.). Testes t24/t25 com o servidor 2.0 simulado; pedidos e respostas validados com os esquemas do próprio servidor. Pesquisa e download confirmados pelo Rogério em uso real a 2026-12-01, com um episódio recente.
 
 ## 11. Pendentes
 
-- Mudar o URL do conector OpenSubtitles para `https://mcp.opensubtitles.com/mcp` antes de 2027-03-01 (feito pelo Rogério em claude.ai › Definições › Conectores).
-- Confirmar no claude.ai, com um episódio recente (por exemplo Chicago Fire S14E01), a pesquisa e o download com o servidor 2.0: os testes usam respostas simuladas.
+- Antes de 2027-03-01, recriar o conector OpenSubtitles com o endereço `https://mcp.opensubtitles.com/mcp` (ver a secção 7: o claude.ai não permite editar o endereço). Feito pelo Rogério.
 - Contribuições para projetos de outras pessoas (plano do Rogério para 2028): o erro n.º 4 já foi corrigido pelo OpenSubtitles; procurar outra oportunidade.
 - Avaliar a passagem do contract 0.2.90 para a versão mais recente, com os testes.
 - Os vídeos de ensaio grandes não foram guardados; para os testes que deles dependem, gerar novos com `tools/gen_real.py`.
