@@ -33,7 +33,7 @@ O Legendário foi feito para correr como artifact do Claude. Usa os conectores d
 
 1. Em claude.ai › Definições › Conectores, ligue:
    - **DeepL:** o conector oficial, com início de sessão na sua conta DeepL;
-   - **OpenSubtitles:** um conector personalizado com o endereço `https://mcp.opensubtitles.com/mcp` (servidor oficial 2.0) e o cabeçalho `Api-Key` com a sua chave. Para os downloads contarem na quota da sua conta, e não como anónimos, acrescente os cabeçalhos `X-OpenSubtitles-Username` e `X-OpenSubtitles-Password`.
+   - **OpenSubtitles:** um conector personalizado com o endereço `https://mcp.opensubtitles.com/mcp` (servidor oficial 2.0) e o cabeçalho `Api-Key` com a sua chave. Só com a chave, os downloads contam como anónimos. Se o seu cliente MCP o permitir, acrescente também os cabeçalhos `X-OpenSubtitles-Username` e `X-OpenSubtitles-Password`: assim, os downloads contam na quota da sua conta.
 2. Peça ao Claude para publicar a pasta `site/` como artifact, com as capacidades indicadas no [`CLAUDE.md`](CLAUDE.md) (secção 4).
 
 A chave e o início de sessão do OpenSubtitles ficam guardados apenas no conector. Nunca devem ser colocados na página nem neste repositório.
