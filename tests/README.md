@@ -46,7 +46,7 @@ Os dados de ensaio são procurados em `tests/media/`. Para usar outra pasta, def
 | `t19.py` | v14: vídeo aberto mais legenda em ficheiro de outra versão; tradução e acerto automático | `media/real/` ✘ |
 | `t22.py` | v16: som descodificado em tempo real (AC3/E-AC3): arranque, salto, pausa, ritmo, deriva, faixas | `media/real/` ✘ |
 | `t23.py` | v16: DTS, TrueHD, MP2, WMA (tempo real) e AAC (direto) | `media/real/codecs/` ✘ |
-| `t24.py` | v17: OpenSubtitles (pesquisa por impressão digital e nome, lista, «Usar», modo automático, «Anular», falhas) com respostas na forma real do servidor | `media/os_test/` e `media/real/ep1`, `ep4` ✘ |
+| `t24.py` | v17/v20: OpenSubtitles (pesquisa por impressão digital e nome, lista, «Usar», modo automático, «Anular», falhas) com o servidor OpenSubtitles 2.0 simulado: todos os campos reais e erros por rejeição, `isError` ou texto. Com `OS_DUMP=<ficheiro>`, grava os pedidos e as respostas para validação (ver abaixo) | `media/os_test/` e `media/real/ep1`, `ep4` ✘ (gerar com `tools/gen_os_test.py`) |
 | `t24s.py` | Capturas de ecrã do painel do OpenSubtitles (largo e telemóvel); usa o `t24.py` | como o `t24.py` ✘ |
 | `t25.py` | v18–v19: «Preparar envio p/ OpenSubtitles»: ficha pela ordem do formulário (idioma, IMDb, FPS, nome da versão, caixas, tradução, origem, avisos, incluindo a regra do OpenSubtitles sobre traduções automáticas), identificação a pedido, .zip com a legenda e a ficha, «Copiar dados». Cenários P1 (sem legenda) e P4 (só legenda) correm só com `media/test/` | `media/test/` ✔ (P1, P4); como o `t24.py` ✘ (P2, P3, P6) |
 
@@ -71,3 +71,14 @@ As fontes de áudio usadas (amostras do LibriSpeech e do librosa, ficheiros de t
 - `Serie.Teste.S02E05.720p.WEB-GRP.mkv`
 
 Os testes com ✘ correm de novo depois de estas pastas serem geradas outra vez. Os números esperados podem variar ligeiramente, porque os vídeos novos não são idênticos aos originais.
+
+**Testes do OpenSubtitles (t24, t25, t24s) sem as fontes de áudio** — `python3 tools/gen_os_test.py` cria `media/real/ep1` e `ep4` (`truth_cues.json`) e os três vídeos de `media/os_test/` a partir de `media/test/speech_seq3.mkv` (os dois episódios Chicago Fire com legenda inglesa incorporada; o Serie.Teste sem legendas). Basta isto para todos os cenários de t24 e t25.
+
+**Validar com os esquemas do servidor OpenSubtitles 2.0:**
+
+```bash
+OS_DUMP=/tmp/os.jsonl python3 tests/t24.py U,A,B,C,D,E,F,G
+OS_MCP_DIR=<clone compilado de opensubtitles/mcp.opensubtitles.com> node tools/os2_validate.mjs /tmp/os.jsonl
+```
+
+Na v20 (2026-11-30): 32 pedidos e 22 respostas simuladas, todos aceites pelos esquemas do servidor 2.0.3.
