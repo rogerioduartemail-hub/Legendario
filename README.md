@@ -2,7 +2,7 @@
 
 Leitor de vídeo com legendas, tradução automática para português de Portugal (PT-PT, Acordo Ortográfico de 1990) e ferramentas de edição de legendas, tudo numa só página web.
 
-Projeto pessoal e sem fins comerciais de Rogério Duarte, desenvolvido com o Claude. Código aberto, sob a licença MIT. Versão atual: 19.
+Projeto pessoal e sem fins comerciais de Rogério Duarte, desenvolvido com o Claude. Código aberto, sob a licença MIT. Versão atual: 20.
 
 ## O que faz
 
@@ -33,10 +33,10 @@ O Legendário foi feito para correr como artifact do Claude. Usa os conectores d
 
 1. Em claude.ai › Definições › Conectores, ligue:
    - **DeepL:** o conector oficial, com início de sessão na sua conta DeepL;
-   - **OpenSubtitles:** um conector personalizado com o endereço `https://mcp.opensubtitles.com/json` e o cabeçalho `Api-Key` com a sua chave. Se o endereço deixar de funcionar, use `https://mcp.opensubtitles.com/mcp`.
+   - **OpenSubtitles:** um conector personalizado com o endereço `https://mcp.opensubtitles.com/mcp` (servidor oficial 2.0) e o cabeçalho `Api-Key` com a sua chave. Para os downloads contarem na quota da sua conta, e não como anónimos, acrescente os cabeçalhos `X-OpenSubtitles-Username` e `X-OpenSubtitles-Password`.
 2. Peça ao Claude para publicar a pasta `site/` como artifact, com as capacidades indicadas no [`CLAUDE.md`](CLAUDE.md) (secção 4).
 
-A chave do OpenSubtitles fica guardada apenas no conector. Nunca deve ser colocada na página nem neste repositório.
+A chave e o início de sessão do OpenSubtitles ficam guardados apenas no conector. Nunca devem ser colocados na página nem neste repositório.
 
 ### No computador (sem conectores)
 

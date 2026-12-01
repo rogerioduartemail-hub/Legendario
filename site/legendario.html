@@ -702,8 +702,11 @@ function niceTitle(name){let b=name.replace(/\.[^.]+$/,"").replace(/\[[^\]]*\]/g
   return b.replace(/[._]+/g," ").replace(/\b(1080p|720p|2160p|4k|x26[45]|hevc|h26[45]|web(-?dl|rip)?|bluray|brrip|aac|ac3|ddp?5\.1)\b.*$/i,"").trim();}
 /* Com o conector «OpenSubtitles» ligado à conta Claude, a pesquisa e o download fazem-se aqui mesmo:
    pela impressão digital do ficheiro (legendas feitas para esta versão) e pela série, temporada e episódio.
-   A chave de API fica guardada no conector; a página nunca a vê. Sem conector, ficam as ligações para o site. */
-const OS_SRV="OpenSubtitles",OS_LANGS="en,pt-BR,pt-PT",OS_RANK={"pt-PT":0,"pt-BR":1,en:2};
+   A chave de API fica guardada no conector; a página nunca a vê. Sem conector, ficam as ligações para o site.
+   Servidor OpenSubtitles 2.0 (desde 2026-11-22): idiomas em lista, resultados em «results», erros como isError. */
+const OS_SRV="OpenSubtitles",OS_LANGS=["pt-PT","pt-BR","en"],OS_PER_PAGE=50,OS_RANK={"pt-PT":0,"pt-BR":1,en:2};
+/* o servidor 2.0 pode devolver os códigos de língua em minúsculas */
+const osLang=l=>{const s=String(l||"");return {"pt-pt":"pt-PT","pt-br":"pt-BR",pt:"pt-PT",en:"en"}[s.toLowerCase()]||s;};
 const OS_LBL={"pt-PT":"PT-PT","pt-BR":"PT-BR",en:"EN"},OS_NAME={"pt-PT":"português de Portugal","pt-BR":"português do Brasil",en:"inglês"};
 const OSUB={file:null,key:"",st:"",list:[],err:null,errWhere:"",used:null,usedItem:null,more:false,p:null,dl:null,quota:null,avail:null};
 const OS_VIEW="Esta janela não permite usar o OpenSubtitles. Abra o Legendário a partir do cartão na conversa do Claude.";
@@ -718,8 +721,10 @@ const OS_ERR={no_viewer:"O OpenSubtitles só funciona com o Legendário aberto d
   server_unavailable:"O OpenSubtitles não respondeu (serviço ocupado ou em baixo). Tente daqui a pouco.",
   rate_limited:"Demasiados pedidos seguidos ao OpenSubtitles. Aguarde um minuto.",
   timeout:"O OpenSubtitles demorou demasiado a responder. Tente de novo.",
-  quota:"Atingiu o limite diário de downloads do OpenSubtitles. O contador volta a zero à meia-noite (UTC).",
+  quota:"Atingiu o limite de downloads do OpenSubtitles. Tente mais tarde ou descarregue a legenda no site («Abrir no site»).",
   bad_key:"O OpenSubtitles recusou a chave de API. Confirme o cabeçalho «Api-Key» do conector em claude.ai › Definições › Conectores.",
+  needs_login:"Para descarregar legendas, o conector do OpenSubtitles precisa da sua chave de API (cabeçalho «Api-Key») ou do início de sessão (cabeçalhos «X-OpenSubtitles-Username» e «X-OpenSubtitles-Password»), em claude.ai › Definições › Conectores.",
+  bad_login:"O OpenSubtitles recusou o início de sessão. Confirme o utilizador e a palavra-passe nos cabeçalhos do conector, em claude.ai › Definições › Conectores.",
   server_bug:"O conector do OpenSubtitles não consegue mostrar os resultados deste vídeo (falha do próprio conector com episódios recentes, a que ainda faltam dados na base do OpenSubtitles). Use «Abrir no site»: descarregue a legenda e arraste-a para cima do vídeo.",
   tool_error:"O OpenSubtitles recusou o pedido",upstream_error:"Falha na ligação ao OpenSubtitles",cancelled:"Interrompido."};
 const OS_AV={none:"Para procurar e carregar legendas aqui, abra o Legendário a partir do cartão na conversa do Claude.",
@@ -727,16 +732,24 @@ const OS_AV={none:"Para procurar e carregar legendas aqui, abra o Legendário a 
   reauth:"A ligação ao OpenSubtitles expirou: volte a ligá-la em claude.ai › Definições › Conectores.",
   denied:"O OpenSubtitles está desativado para esta página."};
 const osUsable=()=>!!OSUB.avail&&["ok","ok?","prompt"].includes(OSUB.avail.st);
+/* erros do servidor (1.x: texto «Error: …»; 2.0: resultados isError com mensagens em inglês) → códigos com texto em PT-PT */
 function osErr(e){const m=String((e&&e.message)||"");let c=(e&&e.code)||"upstream_error";
-  if((c==="tool_error"||c==="upstream_error")&&/invalid parameters/i.test(m)&&/received null/i.test(m))c="server_bug";
-  else if((c==="tool_error"||c==="upstream_error")&&/\b429\b|download limit|quota/i.test(m))c="quota";
-  else if((c==="tool_error"||c==="upstream_error")&&/\b401\b|invalid api key|api key may be invalid/i.test(m))c="bad_key";
+  if(c==="tool_error"||c==="upstream_error"){
+    if(/invalid parameters/i.test(m)&&/received null/i.test(m))c="server_bug";
+    else if(/needs your opensubtitles login|downloads use your own opensubtitles account|needs a logged-in user/i.test(m))c="needs_login";
+    else if(/login failed|wrong username or password/i.test(m))c="bad_login";
+    else if(/rate limit/i.test(m))c="rate_limited";
+    else if(/\b40[6]\b|\b429\b|download limit|quota|allowed \d+ subtitles/i.test(m))c="quota";
+    else if(/\b40[13]\b|invalid api key|api key may be invalid|api key is invalid/i.test(m))c="bad_key";
+    else if(/temporarily unavailable|\b50[234]\b/i.test(m))c="server_unavailable";
+    else if(/did not answer within/i.test(m))c="timeout";}
   return {code:c,message:m};}
 function osErrText(e){const c=(e&&e.code)||"";let m=OS_ERR[c]||"Erro do OpenSubtitles";
   if((c==="tool_error"||c==="upstream_error"||!OS_ERR[c])&&e&&e.message)m+=": "+String(e.message).replace(/^error:\s*/i,"").split("\n")[0].slice(0,180);
-  return m.replace(/[.:]?\s*$/,".")+(c&&!["cancelled","quota","bad_key","timeout","server_bug"].includes(c)?` (código ${c})`:"");}
+  return m.replace(/[.:]?\s*$/,".")+(c&&!["cancelled","quota","bad_key","needs_login","bad_login","timeout","server_bug"].includes(c)?` (código ${c})`:"");}
 function osTimeout(pr,ms){let t;return Promise.race([pr,new Promise((_,rej)=>{t=setTimeout(()=>rej({code:"timeout"}),ms);})]).finally(()=>clearTimeout(t));}
-/* um pedido ao conector; devolve o «payload» (texto ou JSON). Erros do próprio OpenSubtitles chegam como texto «Error: …» */
+/* um pedido ao conector; devolve o «payload» (no servidor 2.0, o structuredContent).
+   Erros do próprio OpenSubtitles: resultados isError (2.0) ou texto «Error: …» (1.x) */
 async function osCall(tool,input,ms){
   const mcp=await cap("mcp");if(!mcp)throw{code:"no_viewer"};
   let res=null;
@@ -744,22 +757,27 @@ async function osCall(tool,input,ms){
     try{res=await osTimeout(mcp.callTool(OS_SRV,tool,input),ms||90000);break;}
     catch(e){if(a===0&&tool==="search_subtitles"&&e&&e.retryable){await sleep(Math.min(20000,(e.retryAfterMs|0)||1200+Math.random()*1800));continue;}throw osErr(e);}}
   let p=res&&res.payload;
-  if(p==null&&res&&Array.isArray(res.content))p=res.content.map(x=>(x&&x.text)||"").join("");
+  const txt=()=>res&&Array.isArray(res.content)?res.content.map(x=>(x&&x.text)||"").join("\n").trim():"";
+  if(res&&res.isError)throw osErr({code:"tool_error",message:(typeof p==="string"&&p.trim())||txt()||"o servidor devolveu um erro"});
+  if(p==null&&res&&Array.isArray(res.content))p=txt();
   if(typeof p==="string"){const s=p.trim();
     if(/^error\b/i.test(s))throw osErr({code:"tool_error",message:s});
     if(/^[{[]/.test(s)){try{p=JSON.parse(s);}catch(e){}}}
   return p;}
-/* resultado da pesquisa → lista simples (aceita a forma do conector e a da API do OpenSubtitles) */
+/* resultado da pesquisa → lista simples (aceita a forma do servidor 2.0, a do servidor 1.x e a da API do OpenSubtitles).
+   Nota: o servidor 2.0 não devolve os comentários de quem enviou a legenda (com fica vazio) */
 function osItem(x){
   if(x&&x.attributes){const a=x.attributes,fd=a.feature_details||{},f=(a.files||[])[0]||{};
-    return {fid:f.file_id,fname:f.file_name||"",lang:a.language||"",rel:a.release||"",com:a.comments||"",dl:+a.download_count||0,hi:!!a.hearing_impaired,mt:!!(a.machine_translated||a.ai_translated),fpo:!!a.foreign_parts_only,hashm:!!a.moviehash_match,title:fd.parent_title||fd.title||fd.movie_name||"",se:fd.season_number,ep:fd.episode_number,year:fd.year,imdb:fd.imdb_id||null,pimdb:fd.parent_imdb_id||null,upl:(a.uploader&&a.uploader.name)||""};}
+    return {fid:f.file_id,fname:f.file_name||"",lang:osLang(a.language),rel:a.release||"",com:a.comments||"",dl:+a.download_count||0,hi:!!a.hearing_impaired,mt:!!(a.machine_translated||a.ai_translated),fpo:!!a.foreign_parts_only,hashm:!!a.moviehash_match,title:fd.parent_title||fd.title||fd.movie_name||"",se:fd.season_number,ep:fd.episode_number,year:fd.year,imdb:fd.imdb_id||null,pimdb:fd.parent_imdb_id||null,upl:(a.uploader&&a.uploader.name)||""};}
+  if(x&&("feature" in x||"uploader" in x||typeof x.download_count==="number")){const fe=x.feature||{},f=(x.files||[])[0]||{};
+    return {fid:x.file_id!=null?x.file_id:f.file_id,fname:f.file_name||"",lang:osLang(x.language),rel:x.release||"",com:x.comments||"",dl:+x.download_count||0,hi:!!x.hearing_impaired,mt:!!(x.machine_translated||x.ai_translated),fpo:!!x.foreign_parts_only,hashm:!!x.moviehash_match,title:fe.parent_title||fe.title||"",se:fe.season_number,ep:fe.episode_number,year:fe.year,imdb:fe.imdb_id||null,pimdb:fe.parent_imdb_id||null,upl:(x.uploader&&x.uploader.name)||""};}
   const m=(x&&x.movie_info)||{},q=(x&&x.quality_info)||{},u=(x&&x.upload_info)||{},f=((x&&x.files)||[])[0]||{};
-  return {fid:f.file_id,fname:f.file_name||"",lang:(x&&x.language)||"",rel:u.release||"",com:u.comments||"",dl:+q.download_count||0,hi:!!q.hearing_impaired,mt:!!(q.machine_translated||q.ai_translated),fpo:!!q.foreign_parts_only,hashm:!!(x&&x.moviehash_match),title:m.parent_title||m.title||"",se:m.season_number,ep:m.episode_number,year:m.year,imdb:m.imdb_id||null,pimdb:m.parent_imdb_id||null,upl:u.uploader_name||""};}
+  return {fid:f.file_id,fname:f.file_name||"",lang:osLang(x&&x.language),rel:u.release||"",com:u.comments||"",dl:+q.download_count||0,hi:!!q.hearing_impaired,mt:!!(q.machine_translated||q.ai_translated),fpo:!!q.foreign_parts_only,hashm:!!(x&&x.moviehash_match),title:m.parent_title||m.title||"",se:m.season_number,ep:m.episode_number,year:m.year,imdb:m.imdb_id||null,pimdb:m.parent_imdb_id||null,upl:u.uploader_name||""};}
 function osItems(p){let j=p&&typeof p==="object"?p:null;
-  if(!j){const s=String(p||""),m=s.match(/```json\s*([\s\S]*?)```/);
+  if(!j){const s=String(p||"").trim(),m=s.match(/```json\s*([\s\S]*?)```/);
     try{j=JSON.parse(m?m[1]:s.slice(s.indexOf("{"),s.lastIndexOf("}")+1));}catch(e){j=null;}
-    if(!j){if(/search results:\s*0\b|no subtitles/i.test(s))return [];throw{code:"tool_error",message:"resposta inesperada do OpenSubtitles"};}}
-  const arr=Array.isArray(j.subtitles)?j.subtitles:Array.isArray(j.data)?j.data:Array.isArray(j)?j:[];
+    if(!j){if(/search results:\s*0\b|no subtitles|^0 subtitles found/i.test(s))return [];throw{code:"tool_error",message:s.slice(0,300)||"resposta inesperada do OpenSubtitles"};}}
+  const arr=Array.isArray(j.results)?j.results:Array.isArray(j.subtitles)?j.subtitles:Array.isArray(j.data)?j.data:Array.isArray(j)?j:[];
   return arr.map(osItem).filter(i=>i.fid!=null&&i.fid!=="");}
 /* «Chicago Fire S14E03» → {query, season_number, episode_number}; «Filme 2023» → {query, year} */
 function osParseQ(q){q=String(q||"").replace(/\s+/g," ").trim();const nm=s=>s.replace(/[._]+/g," ").replace(/\s+/g," ").trim();
@@ -804,9 +822,9 @@ async function osSearch(file,o){o=o||{};file=file||videoFile;if(!file)return nul
   const pr=(async()=>{
     let hash=VS.file===file?VS.osHash:"";
     if(!hash&&VS.file===file&&VS.osHashP){try{hash=(await osTimeout(VS.osHashP,5000))||"";}catch(e){}}
-    const pq=osParseQ(q),jobs=[];
-    if(hash)jobs.push(osCall("search_subtitles",{moviehash:hash,languages:OS_LANGS}).then(p=>osItems(p).map(i=>Object.assign(i,{byHash:true}))));
-    if(pq.query)jobs.push(osCall("search_subtitles",Object.assign({},pq,{languages:OS_LANGS})).then(osItems));
+    const pq=osParseQ(q),jobs=[];if(pq.query&&pq.query.length>200)pq.query=pq.query.slice(0,200).trim();  /* limite do servidor 2.0 */
+    if(hash)jobs.push(osCall("search_subtitles",{moviehash:hash,languages:OS_LANGS,per_page:OS_PER_PAGE}).then(p=>osItems(p).map(i=>Object.assign(i,{byHash:true}))));
+    if(pq.query)jobs.push(osCall("search_subtitles",Object.assign({},pq,{languages:OS_LANGS,per_page:OS_PER_PAGE})).then(osItems));
     if(!jobs.length)return [];
     const rs=await Promise.allSettled(jobs),ok=rs.filter(r=>r.status==="fulfilled");
     if(!ok.length)throw rs[0].reason;
@@ -830,10 +848,13 @@ async function osSearch(file,o){o=o||{};file=file||videoFile;if(!file)return nul
 function osBest(langs){for(const l of langs){const it=OSUB.list.find(i=>i.lang===l&&i.tok&&!i.fpo&&!i.mt);if(it)return it;}return null;}
 async function osFetch(it,manual){if(OSUB.dl!=null)return null;OSUB.dl=it.fid;OSUB.err=null;OSUB.errWhere="";osRender();
   try{let p=await osCall("download_subtitle",{file_id:isFinite(+it.fid)?+it.fid:it.fid},90000);
-    if(typeof p==="string"){try{p=JSON.parse(p);}catch(e){}}
+    if(typeof p==="string"){const s=p.trim();try{p=JSON.parse(s);}catch(e){throw{code:"tool_error",message:s.slice(0,300)||"resposta inesperada do OpenSubtitles"};}}
     const text=p&&typeof p.content==="string"?p.content:"";
+    if(p&&p.truncated)throw{code:"tool_error",message:"a legenda chegou incompleta (ficheiro demasiado grande); descarregue-a no site"};
     if(!text.trim())throw{code:"tool_error",message:"o OpenSubtitles não devolveu o texto da legenda"};
-    const di=p.download_info||{};if(di.requests_remaining!=null&&isFinite(+di.requests_remaining))OSUB.quota={left:+di.requests_remaining,reset:String(di.reset_time_utc||"")};
+    /* quota: «quota» no servidor 2.0, «download_info» no 1.x */
+    const qi=p.quota||p.download_info||{},left=qi.remaining!=null?qi.remaining:qi.requests_remaining;
+    if(left!=null&&isFinite(+left))OSUB.quota={left:+left,reset:String(qi.reset_time_utc||"")};
     return {text,fname:String(p.file_name||it.fname||"")};}
   catch(e){OSUB.err=osErr(e);OSUB.errWhere="dl";if(manual)toast(osErrText(OSUB.err));return null;}
   finally{OSUB.dl=null;osRender();}}

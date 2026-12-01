@@ -1,6 +1,6 @@
 # Legendário — instruções para o Claude
 
-Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-30 (versão 19 publicada; repositório público, com licença MIT).
+Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-30 (versão 20 publicada, adaptada ao servidor OpenSubtitles 2.0; repositório público, com licença MIT).
 
 ## 1. O que é
 
@@ -8,15 +8,15 @@ Resumo técnico para retomar o projeto numa sessão nova. Atualizado a 2026-11-3
 - Uma só página HTML (`site/legendario.html`, cerca de 2210 linhas) com ficheiros de apoio (`site/asr/`, `site/dic/`, `site/ff/`), publicada como artifact do Claude:
   - **Página:** https://claude.ai/artifact/EpJFHoSXhjUh9hk97vVPx6
   - **Código:** repositório público https://github.com/rogerioduartemail-hub/Legendario (licença MIT).
-  - **Versão atual:** 19 (id 1794164664-4e62, etiqueta «Envio: regras do OpenSubtitles»).
+  - **Versão atual:** 20 (id 1796083088-a880, etiqueta «OpenSubtitles 2.0»).
 - O vídeo é processado no navegador e não sai do computador. Saem da página apenas: o texto das legendas (para o DeepL ou o Claude) e a impressão digital e o nome do ficheiro de vídeo (para o OpenSubtitles).
 
 ## 2. Regras obrigatórias
 
 - **Utilizador:** tratar apenas por «Rogério»; comunicação formal em PT-PT. Todo o texto da interface em PT-PT (AO90).
 - **Credenciais:** nunca pedir, aceitar, repetir ou guardar palavras-passe, chaves de API ou tokens, nem na conversa, nem na página, nem neste repositório.
-  - A chave do OpenSubtitles existe apenas no conector do claude.ai (cabeçalho `Api-Key`).
-  - Nunca passar `username`, `password` ou `user_api_key` às ferramentas do OpenSubtitles (aceitam-nos, mas não se usam).
+  - A chave do OpenSubtitles (e o início de sessão, se o Rogério o acrescentar) existem apenas nos cabeçalhos do conector do claude.ai.
+  - Nunca passar credenciais às ferramentas do OpenSubtitles (o servidor 2.0 já não as aceita nos argumentos).
   - Inícios de sessão (GitHub, OpenSubtitles, etc.) são sempre feitos pelo Rogério, no navegador.
 - **Repositório:** público, com licença MIT (decisão do Rogério de 2026-11-30). Tudo o que se grava aqui fica visível para qualquer pessoa:
   - nunca gravar credenciais, dados pessoais, nem vídeos ou legendas protegidos por direitos de autor;
@@ -70,6 +70,12 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
      - Os ficheiros de apoio já publicados mantêm-se. Só se enviam em `files` os que mudarem (por exemplo `{"asr/asr.js": "site/asr/asr.js"}`).
   4. Gravar no repositório (commit e push) com a mesma descrição.
   5. Atualizar a página Notion «Legendário» (secção 2).
+- **Alternativa com as ferramentas `mcp__claude-artifacts__*` (usada na v20):**
+  1. `get_artifact` (slug `6fe16362-ba0a-493b-b5dd-7928348ee583`) e `list_files`.
+  2. `python3 tools/artifact_index.py <ficheiro> --ref HEAD` reconstrói o `index.html` da versão publicada: o SHA-256 tem de coincidir com o de `index.html` em `list_files` (garante que o artifact e o repositório estão iguais).
+  3. `python3 tools/artifact_index.py <ficheiro>` gera o `index.html` novo (esqueleto do artifact + `site/legendario.html`).
+  4. `publish_files` com `files: [{as: "index.html", path: <ficheiro>}]`, `base_version` e `label`. Os outros ficheiros, as capacidades e o contract mantêm-se.
+  5. Confirmar em `list_files` que o SHA-256 publicado é o do ficheiro gerado.
 
 ## 5. Arquitetura da página
 
@@ -157,42 +163,56 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 
 ## 7. OpenSubtitles (conector)
 
+**Servidor:** desde 2026-11-22, o servidor oficial `https://mcp.opensubtitles.com` está na versão 2.0, uma reescrita incompatível com a 1.x (código em https://github.com/opensubtitles/mcp.opensubtitles.com). O Legendário está adaptado desde a versão 20.
+
 **Configuração no claude.ai**
-- Conector personalizado chamado `OpenSubtitles`, sem início de sessão.
-- URL: `https://mcp.opensubtitles.com/json`.
+- Conector personalizado chamado `OpenSubtitles`, sem início de sessão OAuth.
+- URL: `https://mcp.opensubtitles.com/mcp`. Os endereços antigos `/json` e `/message` ainda funcionam (respondem com os cabeçalhos `Deprecation` e `Sunset`), mas deixam de existir a 2027-03-01.
 - Cabeçalho `Api-Key`: chave da conta do Rogério, guardada só no conector.
-- Quota: 100 transferências por dia, repostas às 23:59:59 UTC.
+- Opcional: cabeçalhos `X-OpenSubtitles-Username` e `X-OpenSubtitles-Password` (ou `X-OpenSubtitles-Token`), configurados pelo Rogério no conector e nunca na conversa. Sem eles, os downloads feitos só com a chave contam como anónimos (quota menor); com eles, contam na quota da conta.
+- Sem chave nem início de sessão, a pesquisa funciona, mas o download é recusado (código `needs_login` na página).
 
-**Ferramentas**
-- `search_subtitles`: `query`, `imdb_id`, `tmdb_id`, `parent_imdb_id`, `parent_tmdb_id`, `season_number`, `episode_number`, `year`, `moviehash`, `moviebytesize`, `languages` (a página usa `"en,pt-BR,pt-PT"`), `machine_translated`, `ai_translated`, `hearing_impaired`, `foreign_parts_only`, `trusted_sources`, `order_by`, `order_direction`.
-- `download_subtitle`: `file_id` (número, obrigatório), `file_name`, `force_download`, `in_fps`, `out_fps`, `timeshift`.
+**Ferramentas usadas**
 
-**Respostas**
-- Pesquisa: texto `## Search Results: N subtitles found … **Raw data:**` seguido de um bloco ```json com `{total_results, total_pages, current_page, per_page, subtitles:[…]}`. Cada legenda tem:
-  - `subtitle_id`, `language`;
-  - `movie_info{title, movie_name, year, imdb_id, tmdb_id, season_number, episode_number, parent_title, parent_imdb_id, parent_tmdb_id}`;
-  - `quality_info{download_count, new_download_count, hearing_impaired, hd, fps, votes, points, ratings, from_trusted, foreign_parts_only, ai_translated, machine_translated}`;
-  - `upload_info{upload_date, uploader_name, uploader_rank, release, comments}`;
-  - `files[{file_id, file_name}]`, `webpage_url`, `view_online`.
-- Download: `{file_id, file_name, content, force_download, download_info{requests_used, requests_remaining, reset_time, reset_time_utc, message}}`.
-- Erros do servidor: texto `Error: …` (não rejeita).
-- Em `mcp.callTool`, o `payload` é o `structuredContent`; se não houver, é o primeiro bloco de texto convertido de JSON ou, em último caso, o texto tal como vem. Os erros do MCP rejeitam com `code`. A permissão chama-se `mcp:OpenSubtitles`.
+O conector também oferece `get_subtitle_details`, `search_features`, `list_languages`, `guess_filename` e `get_user_info`, que a página não usa.
+
+- `search_subtitles`:
+  - argumentos: `query` (até 200 carateres), `filename`, `imdb_id`, `tmdb_id` e `feature_id` (com `season_number`/`episode_number` são os da série), `season_number`, `episode_number`, `year` (1870–2100), `type`, `languages` (**lista**, por exemplo `["pt-PT","pt-BR","en"]`), `moviehash` (16 algarismos hexadecimais), `hearing_impaired` e `foreign_parts_only` (`include`, `exclude` ou `only`), `include_ai_translated` (por omissão sim), `include_machine_translated` (por omissão não), `trusted_only`, `order_by`, `exact_title` (por omissão sim: resolve primeiro o título exato), `page`, `per_page` (1–100; por omissão 20);
+  - a página envia `{moviehash, languages, per_page: 50}` e `{query, season_number, episode_number ou year, languages, per_page: 50}`.
+- `download_subtitle`: `file_id` (número, obrigatório), `sub_format`, `in_fps` e `out_fps` (sempre juntos), `timeshift`, `delivery` (`content` por omissão, ou `link`).
+
+**Respostas** (a página lê o `structuredContent`, que o claude.ai entrega como `payload`)
+- Pesquisa: `{total_count, total_pages, page, per_page, results:[…], resolved_feature, guessed, filters, hints}`. Cada resultado tem:
+  - `subtitle_id`, `file_id`, `files[{file_id, file_name, cd_number}]`, `language`, `release`, `fps`;
+  - `download_count`, `rating`, `votes`, `hearing_impaired`, `hd`, `ai_translated`, `machine_translated`, `foreign_parts_only`, `from_trusted`, `moviehash_match`;
+  - `uploader{id, name, rank}`, `upload_date`, `url`;
+  - `feature{feature_id, type, title, year, imdb_id, tmdb_id, season_number, episode_number, parent_title, parent_imdb_id, parent_feature_id}`.
+  - Não há comentários de quem enviou a legenda. Muitos campos podem vir a `null` (por exemplo, o ano dos episódios recentes).
+- Download: `{file_id, file_name, format, mime_type, link, content, size_bytes, truncated, quota{remaining, requests, reset_time, reset_time_utc}}`. O `content` tem no máximo 2 MB; `truncated` indica que foi cortado.
+- Erros: resultados `isError` com texto em inglês (406 quota esgotada, 429 limite de pedidos, 401/403 chave ou início de sessão, 503 serviço indisponível, argumentos inválidos). Conforme o claude.ai, chegam como rejeição com `code` (`tool_error`), como resultado com `isError` ou só como texto; a página trata os três casos.
+- A permissão chama-se `mcp:OpenSubtitles`.
 
 **Lógica na página**
-- `osHash`: tamanho do ficheiro + somas de 64 bits (little-endian) dos primeiros e últimos 64 KB.
-- `osSearch` faz em paralelo a pesquisa pela impressão digital e pelo nome (`osParseQ`: «Nome SxxEyy», «NxNN», «Nome ANO») e junta os resultados.
+- `osHash`: tamanho do ficheiro + somas de 64 bits (little-endian) dos primeiros e últimos 64 KB, sempre com 16 algarismos.
+- `osSearch` faz em paralelo a pesquisa pela impressão digital e pelo nome (`osParseQ`: «Nome SxxEyy», «NxNN», «Nome ANO») e junta os resultados. Idiomas em `OS_LANGS` (lista) e `OS_PER_PAGE` = 50.
   - Confiança: um resultado conta se o título, temporada, episódio e ano baterem certo (`osMatch`).
   - Os resultados só pela impressão digital contam apenas se o nome não identificar o título e a impressão digital apontar para um único título (há impressões digitais «poluídas»).
-- Ordenação (`osCmp`): legendas só de partes estrangeiras por último; depois língua, tradução automática, mesma versão (release), impressão digital, legendas para surdos, transferências.
+- `osItems`/`osItem` aceitam três formas de resposta: servidor 2.0 (`results`, `feature`, campos no topo), servidor 1.x (`subtitles` com `movie_info`, `quality_info`, `upload_info`) e API REST (`data` com `attributes`). `osLang` normaliza os códigos de língua (`pt-pt` → `pt-PT`). Um texto que não traga resultados é tratado como erro, com a mensagem do servidor.
+- Ordenação (`osCmp`): legendas só de partes estrangeiras por último; depois língua, tradução automática, mesma versão (release), impressão digital, legendas para surdos, transferências. A «mesma versão» (`osSame`) usa o nome da versão e o grupo; os comentários de quem enviou já não vêm no servidor 2.0.
 - `osBest` escolhe a melhor; `osApply` grava com o nome `<vídeo>.<pt|pt-BR|en>.<ext>`.
-- Mensagens de erro (`osErr`):
-  - `server_bug`: ano nulo, ver abaixo;
-  - `quota`: 429 ou limite;
-  - `bad_key`: 401 ou chave inválida;
+- `osFetch`: lê `content`; recusa uma legenda cortada (`truncated`); a quota restante vem de `quota.remaining` (2.0) ou `download_info.requests_remaining` (1.x).
+- Mensagens de erro (`osErr`, a partir do texto do servidor):
+  - `needs_login`: download sem chave nem início de sessão;
+  - `bad_login`: utilizador ou palavra-passe errados;
+  - `quota`: 406 ou «quota»;
+  - `rate_limited`: 429 «Rate limit»;
+  - `bad_key`: 401 ou 403;
+  - `server_unavailable`: 503; `timeout`: sem resposta a tempo;
+  - `server_bug`: ano nulo (só no servidor 1.x);
   - os restantes códigos do MCP.
   - Quando o problema é do servidor, o botão «Abrir no site» passa a principal.
 - `osCheck` (no arranque) deteta se o conector está ligado e autorizado.
-- `osItem` normaliza as duas formas de resposta (conector e API) e guarda também `imdb`, `pimdb` (série) e `upl` (quem enviou).
+- `osItem` guarda também `imdb`, `pimdb` (série) e `upl` (quem enviou).
 
 **Envio de legendas (separador Guardar, botão «Preparar envio p/ OpenSubtitles»; v18, corrigido na v19)**
 - **Regra do OpenSubtitles (verificada no formulário a 2026-11-08):** não aceita legendas traduzidas automaticamente ou por IA em português (`por`), português do Brasil (`pob`), inglês (`eng`), neerlandês (`dut`) e polaco (`pol`). O formulário mostra «Machine translated (AI) subtitles are not accepted for …». Para espanhol, francês, alemão, italiano, russo e português de Moçambique (`pom`) há uma caixa «tradutor automático». No Legendário, `UP_NOAI` marca estas línguas e o painel mostra um aviso a vermelho («não deve ser enviada»).
@@ -212,9 +232,10 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
   3. O Rogério escolhe o ficheiro .srt.
   4. O Claude só carrega em «Enviar» depois da confirmação do Rogério e nunca para legendas abrangidas pela regra acima.
 
-**Problemas conhecidos do servidor oficial**
-- Ano nulo: pesquisas de episódios recentes falham com `Error: Invalid parameters: …year: Expected number, received null`, por exemplo Chicago Fire T14. O erro foi comunicado em https://github.com/opensubtitles/mcp.opensubtitles.com/issues/4 (2026-11-08); o texto está em `docs/`. Quando for corrigido, a página funciona sem alterações.
-- O endereço `/message` não funciona com o claude.ai (resposta com dupla fragmentação); por isso usa-se `/json`. O PR n.º 3 do repositório deles corrige o `/message`, acrescenta `/mcp` e **remove `/json`**. Se o conector deixar de funcionar, mudar o URL para `https://mcp.opensubtitles.com/mcp`.
+**Problemas conhecidos**
+- Erro n.º 4 (ano nulo): corrigido pelo OpenSubtitles na versão 1.5.1 (2026-11-22), na sequência do relatório do Rogério (https://github.com/opensubtitles/mcp.opensubtitles.com/issues/4; o texto está em `docs/`). A versão 1.5.1 também manteve o `/json` durante algum tempo, como o relatório pedia.
+- A versão 2.0 não devolve os comentários de quem enviou a legenda. Por isso, as versões indicadas como «compatíveis» só nos comentários já não são reconhecidas como a mesma versão.
+- `/json` e `/message` deixam de existir a 2027-03-01: o conector tem de usar `/mcp`.
 - Uma impressão digital desconhecida devolve 0 resultados (comportamento correto).
 
 ## 8. DeepL (conector oficial)
@@ -233,12 +254,13 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
   3. Correr o teste pretendido, por exemplo `python3 tests/tinit.py` (arranque sem erros) ou `python3 tests/t16.py`.
 - **`window.claude` simulado:**
   - `tests/t16.py` tem o `MOCK` base (DeepL e Claude), reutilizado por t17–t21 e shot;
-  - `tests/t24.py` simula o OpenSubtitles com respostas na forma real do servidor;
+  - `tests/t24.py` simula o servidor OpenSubtitles 2.0 (todos os campos reais; erros por rejeição, `isError` ou texto). Com `OS_DUMP=<ficheiro>`, grava os pedidos e as respostas, que `tools/os2_validate.mjs` valida com os esquemas do próprio servidor (ver `tools/README.md`);
   - `tests/t25.py` reutiliza o `t24.py` e acrescenta a capacidade `downloads` (guarda o .zip em `window.__saved`), a área de transferência e um DeepL que devolve frases em PT-PT;
   - `tests/t6.py` tem o `MOCK` antigo usado pelo t15.
 - **Dados de ensaio:**
   - Os pequenos estão em `tests/media/test/`.
   - Os episódios sintéticos grandes (`tests/media/real/`, `tests/media/os_test/`) não estão versionados. Foram gerados com `tools/gen_real.py`.
+  - Para os testes do OpenSubtitles (t24, t25, t24s) basta `python3 tools/gen_os_test.py`, que cria `media/real/ep1` e `ep4` (`truth_cues.json`) e `media/os_test/` a partir de `media/test/speech_seq3.mkv`.
   - Pode apontar-se para outra pasta com a variável `LEGENDARIO_MEDIA`.
 
 ## 10. Histórico (resumo)
@@ -251,11 +273,12 @@ Notas sobre os ficheiros de apoio (por causa das regras dos artifacts: tipos de 
 - v18: «Preparar envio p/ OpenSubtitles» (ficha com os dados do formulário e .zip com a legenda e a ficha).
 - v19: regras do OpenSubtitles no envio: aviso quando a legenda foi traduzida automaticamente ou por IA numa língua em que não é aceite; ficha pela ordem do formulário do opensubtitles.org; botão que abre o formulário com o IMDb e a língua; deixa de recomendar a aplicação OpenSubtitles Uploader (exige VIP).
 - 2026-11-30 (sem nova versão da página): repositório tornado público, com licença MIT, `THIRD_PARTY_NOTICES.md`, `licenses/`, README público, descrição e tópicos. A verificação de chaves e tokens em todo o histórico não encontrou ocorrências.
+- v20 (2026-11-30): adaptação ao servidor OpenSubtitles 2.0, que desde 2026-11-22 recusava os pedidos da v19 (idiomas em texto) e devolve os resultados noutra forma: idiomas em lista, `per_page` 50, leitura de `results`/`feature` e da nova resposta do download (`content`, `quota`), erros `isError` com mensagens em PT-PT (`needs_login`, `bad_login`, `rate_limited`, etc.). Testes t24/t25 com o servidor 2.0 simulado; pedidos e respostas validados com os esquemas do próprio servidor.
 
 ## 11. Pendentes
 
-- Propor ao OpenSubtitles a correção do erro n.º 4, com um pull request no repositório `opensubtitles/mcp.opensubtitles.com` (contribuição para projetos de outras pessoas, no plano do Rogério para 2028).
-- Acompanhar a issue n.º 4 do OpenSubtitles. Quando estiver resolvida, confirmar a pesquisa de episódios recentes (por exemplo Chicago Fire S14E01).
-- Se o OpenSubtitles retirar o `/json`, mudar o URL do conector para `/mcp`.
+- Mudar o URL do conector OpenSubtitles para `https://mcp.opensubtitles.com/mcp` antes de 2027-03-01 (feito pelo Rogério em claude.ai › Definições › Conectores).
+- Confirmar no claude.ai, com um episódio recente (por exemplo Chicago Fire S14E01), a pesquisa e o download com o servidor 2.0: os testes usam respostas simuladas.
+- Contribuições para projetos de outras pessoas (plano do Rogério para 2028): o erro n.º 4 já foi corrigido pelo OpenSubtitles; procurar outra oportunidade.
 - Avaliar a passagem do contract 0.2.90 para a versão mais recente, com os testes.
 - Os vídeos de ensaio grandes não foram guardados; para os testes que deles dependem, gerar novos com `tools/gen_real.py`.
